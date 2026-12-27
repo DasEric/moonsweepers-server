@@ -28,6 +28,8 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Moon Sweepers Dedicated Servers - Setup")]
 [assembly: AssemblyProduct("Moon Dedicated")]
+[assembly: AssemblyCompany("DasEric")]
+[assembly: AssemblyCopyright("© 2026 DasEric, github.com/DasEric/moonsweepers-server")]
 
 static class Mod
 {

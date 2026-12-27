@@ -1,6 +1,7 @@
-MIT License
+MIT License with required credit
 
-Copyright (c) 2026 Moon Dedicated contributors
+Copyright (c) 2026 DasEric
+https://github.com/DasEric/moonsweepers-server
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -9,8 +10,16 @@ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. The above copyright notice and this permission notice shall be included,
+   unchanged, in all copies or substantial portions of the Software.
+
+2. Every fork, every modified version and every other project that contains the
+   Software or substantial portions of it shall credit the original author where
+   its users can easily see it: in its README and, if it is offered for download
+   somewhere else, also on that page. The credit shall read:
+
+   Based on "Moon Sweepers - Dedicated Servers" by DasEric
+   https://github.com/DasEric/moonsweepers-server
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

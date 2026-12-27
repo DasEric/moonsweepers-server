@@ -41,7 +41,7 @@ COPY VERSION docker/start.sh /opt/
 RUN sed -i 's/\r$//' /opt/start.sh /opt/VERSION && chmod 755 /opt/start.sh
 LABEL org.opencontainers.image.source=https://github.com/DasEric/moonsweepers-server \
       org.opencontainers.image.description="Dedicated server for Moon Sweepers" \
-      org.opencontainers.image.licenses=MIT
+      org.opencontainers.image.licenses=LicenseRef-MoonDedicated
 # Starts as root only to make the data folder writable, then continues as "container" (see start.sh).
 ENV USER=container HOME=/home/container
 WORKDIR /home/container

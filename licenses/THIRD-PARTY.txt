@@ -1,4 +1,4 @@
-The mod itself is under the MIT license (file LICENSE).
+The mod itself is (c) 2026 DasEric, see the file LICENSE. That license only covers the mod, not the parts below.
 
 MoonServer.exe, the setup and the Docker image also contain the mod loader BepInEx, unchanged:
 

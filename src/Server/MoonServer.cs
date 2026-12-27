@@ -29,6 +29,8 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Moon Sweepers Dedicated Server")]
 [assembly: AssemblyProduct("Moon Dedicated")]
+[assembly: AssemblyCompany("DasEric")]
+[assembly: AssemblyCopyright("© 2026 DasEric, github.com/DasEric/moonsweepers-server")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.6.2")] // otherwise paths longer than 260 characters are blocked
 
 class Problem : Exception { public Problem(string m) : base(m) { } }

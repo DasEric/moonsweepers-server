@@ -75,4 +75,15 @@ Is the server slow or does it use a lot of memory? Type `debug`, play for a whil
 
 * The server and all players need the same version of the game. After a game update, the mod may need an update too.
 * The connection is not encrypted. Don't use a password that you use elsewhere.
-* No game files are included. The mod is under the [MIT license](LICENSE), other parts are listed in [licenses](licenses/THIRD-PARTY.txt).
+* No game files are included.
+
+## License
+
+© 2026 [DasEric](https://github.com/DasEric). You may use, change and share this mod for free. **Every fork and every modified version must keep the [license](LICENSE) and credit DasEric in its README:**
+
+```text
+Based on "Moon Sweepers - Dedicated Servers" by DasEric
+https://github.com/DasEric/moonsweepers-server
+```
+
+Parts made by others have their own licenses, see [licenses](licenses/THIRD-PARTY.txt).

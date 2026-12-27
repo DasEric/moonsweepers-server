@@ -13,6 +13,8 @@
     <DebugType>none</DebugType>
     <Deterministic>true</Deterministic>
     <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../VERSION').Trim())</Version>
+    <Company>DasEric</Company>
+    <Copyright>© 2026 DasEric, github.com/DasEric/moonsweepers-server</Copyright>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <!-- GameDir: folder with BepInEx/ and dotnet/ (a game folder with BepInEx, or just the unpacked loader zip) -->
