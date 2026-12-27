@@ -12,11 +12,14 @@ namespace MoonDedicated;
 /// <summary>Einstellungen des Servers aus server.cfg ("name = wert", # leitet einen Kommentar ein). Umgebungsvariablen MOON_NAME usw. gehen vor.</summary>
 internal static class Settings
 {
+    /// <summary>Das Spiel verschickt Positionen 15-mal je Sekunde, und Physik laeuft ohnehin mit fester Rate. Mehr Bilder als das Doppelte kosten nur Rechenzeit.</summary>
+    private const int MostFps = 30;
+
     public static string Root = "", Data = "";
 
     public static string Name = "Moon Sweepers Server", Password = "", Description = "", World = "Server", Bind = "";
-    public static int Port = Wire.DefaultPort, MaxPlayers = 8, SaveMinutes = 5, Fps = 60, IdleFps = 15, BackupHours = 6, BackupKeep = 10;
-    public static bool Trusted = true, PauseWhenEmpty = true;
+    public static int Port = Wire.DefaultPort, MaxPlayers = 8, SaveMinutes = 5, Fps = MostFps, IdleFps = 15, BackupHours = 6, BackupKeep = 10;
+    public static bool Trusted = true, PauseWhenEmpty = true, Debug;
     public static ulong WorldOwner;
     public static MoonPlayMode Mode = MoonPlayMode.Normal;
     public static MoonDifficulty Difficulty = MoonDifficulty.Standard;
@@ -52,9 +55,10 @@ internal static class Settings
         SaveMinutes = Number("save_minutes", SaveMinutes, 1, 120);
         BackupHours = Number("backup_hours", BackupHours, 1, 720);
         BackupKeep = Number("backup_keep", BackupKeep, 0, 1000);
-        Fps = Number("fps", Fps, 20, 240);
-        IdleFps = Number("idle_fps", IdleFps, 5, 240);
+        Fps = Math.Min(MostFps, Number("fps", Fps, 15, 240)); // bis 1.1.1 stand in jeder server.cfg 60
+        IdleFps = Math.Min(MostFps, Number("idle_fps", IdleFps, 5, 240));
         PauseWhenEmpty = Choice("pause_when_empty", PauseWhenEmpty, ("yes", true), ("no", false), ("true", true), ("false", false), ("1", true), ("0", false));
+        Debug = Choice("debug", Debug, ("yes", true), ("no", false), ("true", true), ("false", false), ("1", true), ("0", false));
         Trusted = Choice("new_players", Trusted, ("trusted", true), ("restricted", false));
         Mode = Choice("mode", Mode, ("normal", MoonPlayMode.Normal), ("grind", MoonPlayMode.Grind), ("creative", MoonPlayMode.Creative));
         Difficulty = Choice("difficulty", Difficulty, ("relaxed", MoonDifficulty.Relaxed), ("standard", MoonDifficulty.Standard), ("challenging", MoonDifficulty.Challenging));

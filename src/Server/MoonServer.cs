@@ -333,7 +333,7 @@ static class Program
             DateTime began = DateTime.UtcNow;
             int code = Once();
             if (wanted || code == 0) return code;
-            string why = code == 5 ? L.S("Der Port ist schon belegt. Bitte in server.cfg einen anderen eintragen.", "The port is already in use. Please set another one in server.cfg.")
+            string why = code == 45 ? L.S("Der Port ist schon belegt. Bitte in server.cfg einen anderen eintragen.", "The port is already in use. Please set another one in server.cfg.")
                 : code == 20 ? L.S("Der Server-Mod passt nicht zu dieser Spielversion. Es braucht eine neuere MoonServer.exe: ", "The server mod doesn't match this game version. You need a newer MoonServer.exe: ") + "https://github.com/" + Release.Repo + "/releases"
                 : code == 10 ? L.S("Diese Welt kann nicht laufen, siehe oben.", "This world can't run, see above.") : null;
             if (why != null) throw new Problem(why);

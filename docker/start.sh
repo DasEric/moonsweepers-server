@@ -118,11 +118,15 @@ trap stop TERM INT
 reader=$!
 finish() { kill $reader $xvfb 2> /dev/null; timeout 10 wineserver -k 2> /dev/null; exit "$1"; }
 
-fails=0
+killed() { sed -n 's/^oom_kill //p' /sys/fs/cgroup/memory.events 2> /dev/null; } # how often Linux ended something here because the memory was full
+fails=0; again=0; workers=$(( $(nproc) - 1 )); [ $workers -lt 1 ] && workers=1; export MOON_CAN_RESTART=1
 while :; do
-  rm -f /tmp/stopping; began=$SECONDS
+  rm -f /tmp/stopping; began=$SECONDS; before=$(killed)
+  # Both logs start over with the server. The previous ones stay, they show why it crashed.
+  [ -s logs/unity.log ] && mv -f logs/unity.log logs/unity-previous.log
+  [ -s "$GAME/BepInEx/LogOutput.log" ] && cp "$GAME/BepInEx/LogOutput.log" logs/LogOutput-previous.log
   say "Starting, this usually takes one to two minutes (longer the first time) ..."
-  ( cd "$GAME" && exec wine MoonSweepers.exe -batchmode -force-d3d11 -screen-width 320 -screen-height 180 -screen-fullscreen 0 \
+  ( cd "$GAME" && exec wine MoonSweepers.exe -batchmode -force-d3d11 -screen-width 320 -screen-height 180 -screen-fullscreen 0 -job-worker-count $workers \
       -logFile 'Z:\home\container\logs\unity.log' -moondedicated 'Z:\home\container\server.cfg' ) <&3 > >(exec sed -u -e 's/\r$//' -e '/^\[UnityMemory\]/d' -e '/^ *"memorysetup-/d') 2> /dev/null & # the pipe also keeps Wine from taking over the terminal
   server=$!
   while kill -0 $server 2> /dev/null; do
@@ -133,12 +137,18 @@ while :; do
     fi
   done
   [ $stopping = 1 ] || [ -f /tmp/stopping ] || [ "$code" = 0 ] && { say "Stopped."; finish 0; }
-  [ "$code" = 5 ] && { say "ERROR: the port is already in use"; finish 5; }
+  [ "$code" = 45 ] && { say "ERROR: the port is already in use"; finish 45; }
   [ "$code" = 10 ] && { say "ERROR: this world can't run, see above"; finish 10; }
   [ "$code" = 20 ] && { say "ERROR: the server mod does not match this game version. Please update the image."; finish 20; }
+  if [ "$code" = 42 ]; then # the server asks for it: first start, or a lot of memory in use
+    if [ $((SECONDS - began)) -gt 600 ]; then again=0; else again=$((again + 1)); fi
+    [ $again -ge 2 ] && export MOON_CAN_RESTART=0 # never in circles
+    timeout 10 wineserver -k 2> /dev/null; continue
+  fi
+  why="code $code"; [ "$(killed)" != "$before" ] && why="out of memory, please give the server more"
   [ $((SECONDS - began)) -gt 600 ] && fails=0
   fails=$((fails + 1))
-  [ $fails -ge 3 ] && { say "ERROR: the server crashed three times in a row (code $code). See logs/unity.log and game/BepInEx/LogOutput.log"; finish 1; }
-  say "The server crashed (code $code). Restarting in 10 seconds ..."
+  [ $fails -ge 3 ] && { say "ERROR: the server crashed three times in a row ($why). See logs/unity.log and game/BepInEx/LogOutput.log"; finish 1; }
+  say "The server crashed ($why). Restarting in 10 seconds ..."
   timeout 10 wineserver -k 2> /dev/null; sleep 10
 done

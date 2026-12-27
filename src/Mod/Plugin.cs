@@ -41,6 +41,13 @@ public sealed class Plugin : BasePlugin
                 L.LogFatal(Text.S("Der Server passt nicht zu dieser Spielversion: ", "This server doesn't match this game version: ") + string.Join(", ", Hooks.Missing));
                 Environment.Exit(20);
             }
+            // Beim allerersten Start uebersetzt BepInEx das Spiel und behaelt dabei rund 4 GB. Ein Neustart gibt sie her, bevor die Welt geladen wird.
+            var made = new FileInfo(Path.Combine(Paths.BepInExRootPath, "interop", "assembly-hash.txt"));
+            if (Host.Restartable && made.Exists && made.LastWriteTime > System.Diagnostics.Process.GetCurrentProcess().StartTime)
+            {
+                L.LogInfo(Text.S("Vorbereitung abgeschlossen, starte einmal neu, um Speicher freizugeben", "Preparation finished, restarting once to free memory"));
+                Environment.Exit(Host.Again);
+            }
             AddComponent<Host>();
             return;
         }

@@ -23,7 +23,8 @@ public sealed class Host : MonoBehaviour
     private const float Asleep = 0.0001f;
 
     private Step step = Step.Menu;
-    private float since, nextTick, nextSave, nextInfo, leaveSave;
+    private float since, nextTick, nextSave, nextInfo, leaveSave, nextMemory, nextWarning;
+    private bool visited; // seit dem Start war jemand da
     private int exitCode, errors;
     private Il2CppTask saving;
     private string savedFor = "";
@@ -53,6 +54,7 @@ public sealed class Host : MonoBehaviour
             Pre(typeof(MoonEnding), nameof(MoonEnding.Play), nameof(NoFilm));
         }
         catch (MissingMethodException e) { Hooks.Missing.Add(e.Message); }
+        Lean.Install(h);
     }
 
     private static bool Never() => false;
@@ -74,6 +76,7 @@ public sealed class Host : MonoBehaviour
         if (int.TryParse(Environment.GetEnvironmentVariable("MOON_PARENT"), out var pid))
             try { parent = System.Diagnostics.Process.GetProcessById(pid); } catch (ArgumentException) { }
         Updates.Announce();
+        if (Settings.Debug) Debug.Start();
     }
 
     [HideFromIl2Cpp] private void Exit(object sender, EventArgs e) => net?.Dispose();
@@ -82,6 +85,7 @@ public sealed class Host : MonoBehaviour
     {
         Room.Pump();
         if (step == Step.Running && Crew > 0 && Time.timeScale < 1f) Time.timeScale = 1f; // sofort, nicht erst beim naechsten Takt
+        Debug.Frame(step == Step.Running ? world : null, net);
         var now = Time.unscaledTime;
         if (now < nextTick) return;
         nextTick = now + 0.25f;
@@ -127,7 +131,7 @@ public sealed class Host : MonoBehaviour
         Room.Host(net, Room.MakeId(identity), owner, Settings.Name, Settings.MaxPlayers);
         PublishInfo(false);
         try { net.Start(Settings.Bind, Settings.Port); }
-        catch (Exception e) { net = null; Stop(5, e.Message); return; }
+        catch (Exception e) { net = null; Stop(PortInUse, e.Message); return; }
         Plugin.L.LogInfo($"Port {net.Port} (TCP + UDP)" + (net.HasPassword ? Text.S(", Beitritt nur mit Passwort", ", password required") : Text.S(", kein Passwort gesetzt", ", no password set")));
 
         MoonSteam.SteamId = owner;
@@ -149,6 +153,7 @@ public sealed class Host : MonoBehaviour
         MoonSteamLobby.OnCreated(new LobbyCreated_t { m_eResult = EResult.k_EResultOK, m_ulSteamIDLobby = Room.Id }, false);
         Room.SetData("name", Settings.Name);
         if (!MoonSteamLobby.InLobby || !MoonSteamLobby.IsHost) { Stop(6, "Lobby: " + MoonSteamLobby.Status); return; }
+        Lean.BeforeWorld();
         MoonSteamLobby.StartShift();
         Go(Step.Loading);
     }
@@ -199,6 +204,9 @@ public sealed class Host : MonoBehaviour
             if (leaveSave > 0f && now >= leaveSave) { leaveSave = 0f; Save(Text.S("Spieler gegangen", "player left")); }
             else if (now >= nextSave && !Sleeping) Save(Text.S("automatisch", "automatic"));
         }
+        if (World() is { } w) { Lean.Pace(w); if (saving == null) Lean.Tidy(w); }
+        if (Crew > 0) visited = true;
+        if (now >= nextMemory) { nextMemory = now + 15f; WatchMemory(now); }
         Calm();
     }
 
@@ -217,6 +225,31 @@ public sealed class Host : MonoBehaviour
         string slot = Worlds.Running, name = Settings.World;
         backing = Task.Run(() => Worlds.Backup(slot, name));
     }
+
+    /// <summary>
+    /// Ist der Speicher des Containers voll, beendet Linux den Server ohne Vorwarnung. Vorher wird gespeichert, und ein leerer Server startet neu:
+    /// was das Spiel einmal belegt hat, gibt es bis dahin nur zum Teil zurueck.
+    /// </summary>
+    private void WatchMemory(float now)
+    {
+        var m = Load.Now();
+        if (m.Limit <= 0) return;
+        if (Restartable && visited && Sleeping && saving == null && backing == null && m.Part > 0.75 && (DateTime.Now - started).TotalHours > 1)
+        {
+            Plugin.L.LogInfo(Text.S($"Niemand da und viel Speicher belegt ({m}), starte neu", $"Nobody online and a lot of memory in use ({m}), restarting"));
+            BeginStop(Again);
+        }
+        else if (m.Part > 0.92 && now >= nextWarning)
+        {
+            nextWarning = now + 600f;
+            Plugin.L.LogWarning(Text.S($"Der Speicher ist fast voll ({m}). Bitte bald neu starten oder dem Server mehr Speicher geben.", $"Memory is almost full ({m}). Please restart soon or give the server more memory."));
+            if (saving == null && backing == null) Save(Text.S("Speicher fast voll", "memory almost full"));
+        }
+    }
+
+    /// <summary>Mit diesem Code beendet, startet docker/start.sh den Server sofort wieder.</summary>
+    internal const int Again = 42, PortInUse = 45; // nicht 5: so endet unter Wine jeder echte Absturz (0xC0000005)
+    internal static bool Restartable => Environment.GetEnvironmentVariable("MOON_CAN_RESTART") == "1";
 
     private static bool Sleeping => Time.timeScale < 0.5f;
 
@@ -317,6 +350,7 @@ public sealed class Host : MonoBehaviour
                       vergessen <Name|Nummer>    Spieler darf von einem neuen PC beitreten (nur ohne Passwort nötig)
                       fahrzeuge                  alle Fahrzeuge und ihre Besitzer
                       fahrzeugweg <Nr.>          ein Fahrzeug aus der Liste endgültig entfernen
+                      debug                      Protokoll über Last und Speicher in "logs" schreiben, an und aus
                     """, """
                     Commands:
                       status                     state of the server
@@ -333,9 +367,11 @@ public sealed class Host : MonoBehaviour
                       forget <name|id>           let a player join from a new PC (only needed without password)
                       vehicles                   all vehicles and their owners
                       removevehicle <no.>        remove a vehicle from that list for good
+                      debug                      write a log about load and memory to "logs", on and off
                     """));
                 break;
             case "status": Status(); break;
+            case "debug": if (Debug.On) Debug.Stop(); else Debug.Start(); break;
             case "players" or "spieler" or "list": List(); break;
             case "save" or "speichern": if (step == Step.Running && saving == null && backing == null) Save(Text.S("auf Befehl", "command")); break;
             case "backup" or "sicherung":
@@ -439,7 +475,7 @@ public sealed class Host : MonoBehaviour
             Step.Loading => Text.S("lädt die Welt", "loading the world"), Step.Menu => Text.S("startet", "starting"), _ => Text.S("beendet sich", "stopping"),
         };
         Console.Say($"{Settings.Name}: {state}, {(int)up.TotalHours}:{up.Minutes:00} h, " + Text.S("Welt", "world") + $" \"{Settings.World}\", {Crew}/{Settings.MaxPlayers} " + Text.S("Spieler", "players") + ", " +
-            $"Port {net?.Port}, {1f / Math.Max(0.0001f, Time.unscaledDeltaTime):0} fps, {process.WorkingSet64 / 1048576} MB RAM, " +
+            $"Port {net?.Port}, {1f / Math.Max(0.0001f, Time.unscaledDeltaTime):0} fps, {(Load.Now() is { Known: true } m ? m.ToString() : process.WorkingSet64 / 1048576 + " MB")} RAM, " +
             Text.S("empfangen", "received") + $" {(net?.BytesIn ?? 0) / 1048576.0:0.0} MB, " + Text.S("gesendet", "sent") + $" {(net?.BytesOut ?? 0) / 1048576.0:0.0} MB");
     }
 

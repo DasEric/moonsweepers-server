@@ -41,7 +41,7 @@ You can keep playing on the same PC: join with `127.0.0.1`.
 
 ### Docker
 
-Needs about 4 GB of memory and 8 GB of disk space. The game is downloaded with a Steam account that owns it. Download [compose.yml](compose.yml), enter your Steam account name, then:
+Needs 6 GB of memory (8 GB for a big world) and 8 GB of disk space. The game is downloaded with a Steam account that owns it. Download [compose.yml](compose.yml), enter your Steam account name, then:
 
 ```sh
 docker compose run --rm server login
@@ -52,7 +52,7 @@ docker compose up -d
 
 ### Pterodactyl
 
-Import [egg-moonsweepers.json](pterodactyl/egg-moonsweepers.json) and create a server with at least 4 GB of memory. Enter your Steam account name; the first start asks for the password in the console and, if you use it, for Steam Guard. After that you stay signed in. If you don't want that, upload your game folder as `game`.
+Import [egg-moonsweepers.json](pterodactyl/egg-moonsweepers.json) and create a server with at least 6 GB of memory, better 8 GB for a big world. Enter your Steam account name; the first start asks for the password in the console and, if you use it, for Steam Guard. After that you stay signed in. If you don't want that, upload your game folder as `game`.
 
 ### Bring your own world
 
@@ -68,6 +68,8 @@ Your tools, money and vehicles stay yours if you join with the same Steam accoun
 ### Commands
 
 `help` lists all of them. The most important ones: `status`, `players`, `say`, `save`, `backup`, `kick`, `ban`, `stop`.
+
+Is the server slow or does it use a lot of memory? Type `debug`, play for a while and type `debug` again. The file `logs/debug-….log` then shows where the load comes from. Please attach it when you open an issue.
 
 ## Good to know
 
