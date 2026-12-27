@@ -1,0 +1,24 @@
+# docker compose run --rm server login     once: sign in to Steam and download the game
+# docker compose up -d                     start
+# docker compose attach server             console, leave it with Ctrl+P, Ctrl+Q
+# docker compose cp server:/home/container/backups .     copy the backups to this folder
+services:
+  server:
+    image: ghcr.io/daseric/moonsweepers-server:latest
+    restart: unless-stopped
+    stdin_open: true
+    tty: true
+    stop_grace_period: 90s
+    ports:
+      - "27420:27420/tcp"
+      - "27420:27420/udp"
+    environment:
+      STEAM_USER: ""                       # name of a Steam account that owns the game
+      MOON_NAME: "Moon Sweepers Server"
+      MOON_PASSWORD: ""
+      MOON_MAX_PLAYERS: "8"
+    volumes:
+      - moonserver:/home/container
+
+volumes:
+  moonserver:

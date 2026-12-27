@@ -1,0 +1,27 @@
+<Project>
+  <!-- Shared settings. References come straight from a BepInEx folder, so building downloads nothing. -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <DisableImplicitFrameworkReferences>true</DisableImplicitFrameworkReferences>
+    <NoStdLib>true</NoStdLib>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <NuGetAudit>false</NuGetAudit>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <Version>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../VERSION').Trim())</Version>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- GameDir: folder with BepInEx/ and dotnet/ (a game folder with BepInEx, or just the unpacked loader zip) -->
+    <!-- InteropDir: BepInEx/interop of a game that was started once, or the reference assemblies in refs/ -->
+    <InteropDir Condition="'$(InteropDir)' == ''">$(GameDir)/BepInEx/interop</InteropDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(GameDir)/dotnet/System*.dll" Exclude="$(GameDir)/dotnet/*Native*.dll" Private="false" />
+    <Reference Include="$(GameDir)/dotnet/Microsoft.Win32.Primitives.dll" Private="false" />
+    <Reference Include="$(GameDir)/dotnet/netstandard.dll;$(GameDir)/dotnet/mscorlib.dll" Private="false" />
+  </ItemGroup>
+</Project>

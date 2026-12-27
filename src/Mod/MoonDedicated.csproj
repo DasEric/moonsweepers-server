@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><AssemblyName>MoonDedicated</AssemblyName><RootNamespace>MoonDedicated</RootNamespace></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(GameDir)/BepInEx/core/BepInEx.Core.dll;$(GameDir)/BepInEx/core/BepInEx.Unity.IL2CPP.dll;$(GameDir)/BepInEx/core/0Harmony.dll" Private="false" />
+    <Reference Include="$(GameDir)/BepInEx/core/Il2CppInterop.Runtime.dll;$(GameDir)/BepInEx/core/Il2CppInterop.Common.dll" Private="false" />
+    <Reference Include="$(InteropDir)/*.dll" Private="false" />
+    <EmbeddedResource Include="languages.txt" LogicalName="languages.txt" />
+  </ItemGroup>
+  <!-- Version.g.cs: the version number for the plugin attribute, taken from the VERSION file -->
+  <Target Name="WriteVersion" BeforeTargets="CoreCompile">
+    <WriteLinesToFile File="$(IntermediateOutputPath)Version.g.cs" Lines="namespace MoonDedicated%3B internal static class Build { public const string Version = &quot;$(Version)&quot;%3B }" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)Version.g.cs" /></ItemGroup>
+  </Target>
+</Project>

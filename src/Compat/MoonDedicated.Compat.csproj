@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><AssemblyName>MoonDedicated.Compat</AssemblyName><RootNamespace>MoonDedicated.Compat</RootNamespace></PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(GameDir)/BepInEx/core/BepInEx.Core.dll;$(GameDir)/BepInEx/core/BepInEx.Preloader.Core.dll;$(GameDir)/BepInEx/core/BepInEx.Unity.Common.dll" Private="false" />
+    <Reference Include="$(GameDir)/BepInEx/core/Il2CppInterop.Runtime.dll;$(GameDir)/BepInEx/core/Il2CppInterop.Common.dll;$(GameDir)/BepInEx/core/AssetRipper.Primitives.dll;$(GameDir)/BepInEx/core/Mono.Cecil.dll" Private="false" />
+  </ItemGroup>
+</Project>

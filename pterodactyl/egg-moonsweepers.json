@@ -1,0 +1,122 @@
+{
+    "_comment": "Moon Sweepers dedicated server - https://github.com/DasEric/moonsweepers-server",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": "https://raw.githubusercontent.com/DasEric/moonsweepers-server/main/pterodactyl/egg-moonsweepers.json"
+    },
+    "exported_at": "2026-12-27T00:00:00+00:00",
+    "name": "Moon Sweepers",
+    "author": "DasEric@users.noreply.github.com",
+    "description": "Dedicated server for Moon Sweepers. Players need the mod from the GitHub page. The game is downloaded with a Steam account that owns it: the first start asks for its password and Steam Guard code in the console. Alternatively, upload the game folder as \"game\".",
+    "features": null,
+    "docker_images": {
+        "Moon Sweepers": "ghcr.io/daseric/moonsweepers-server:latest"
+    },
+    "file_denylist": [],
+    "startup": "/opt/start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\"done\": \"  READY  \"}",
+        "logs": "{}",
+        "stop": "stop"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/bash\n# The game itself is downloaded by the first start, because Steam asks for a password there.\nmkdir -p /mnt/server/game /mnt/server/import\necho \"Done. Start the server and follow the console.\"\n",
+            "container": "debian:trixie-slim",
+            "entrypoint": "bash"
+        }
+    },
+    "variables": [
+        {
+            "name": "Steam account",
+            "description": "Name of a Steam account that owns Moon Sweepers. Not needed if you upload the game files. The password is typed into the console once and is not stored here.",
+            "env_variable": "STEAM_USER",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Server name",
+            "description": "Name in the server list.",
+            "env_variable": "MOON_NAME",
+            "default_value": "Moon Sweepers Server",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:48",
+            "field_type": "text"
+        },
+        {
+            "name": "Password",
+            "description": "Password for joining. Empty = everyone with the address can join.",
+            "env_variable": "MOON_PASSWORD",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:64",
+            "field_type": "text"
+        },
+        {
+            "name": "Maximum players",
+            "description": "1 to 15.",
+            "env_variable": "MOON_MAX_PLAYERS",
+            "default_value": "8",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|between:1,15",
+            "field_type": "text"
+        },
+        {
+            "name": "World",
+            "description": "Name of the world. It is created if it does not exist yet. To bring your own world, put the zip from the game into the folder \"import\".",
+            "env_variable": "MOON_WORLD",
+            "default_value": "Server",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Mode",
+            "description": "For a new world: normal, grind or creative.",
+            "env_variable": "MOON_MODE",
+            "default_value": "normal",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:normal,grind,creative",
+            "field_type": "text"
+        },
+        {
+            "name": "Difficulty",
+            "description": "For a new world: relaxed, standard or challenging (challenging only with size medium or large).",
+            "env_variable": "MOON_DIFFICULTY",
+            "default_value": "standard",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:relaxed,standard,challenging",
+            "field_type": "text"
+        },
+        {
+            "name": "Moon size",
+            "description": "For a new world: small, medium or large.",
+            "env_variable": "MOON_SIZE",
+            "default_value": "medium",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|in:small,medium,large",
+            "field_type": "text"
+        },
+        {
+            "name": "Update the game at start",
+            "description": "1 = look for game updates at every start, 0 = never.",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        }
+    ]
+}

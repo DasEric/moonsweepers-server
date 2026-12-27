@@ -1,0 +1,72 @@
+# Moon Sweepers – Dedicated Servers
+
+An unofficial mod for [Moon Sweepers](https://store.steampowered.com/app/5335510/) that adds real dedicated servers: the world keeps its own home, nobody has to host, and everyone joins with an address.
+
+* Own server list in the game, direct connect, password protection
+* Bring your own world to the server
+* Up to 15 players; the server itself takes no slot
+* In all languages of the game
+
+**[Download the latest version](https://github.com/DasEric/moonsweepers-server/releases/latest)**
+
+## Join a server
+
+Every player needs the mod. Download **MoonSweepers-Mod-Setup.exe**, close the game, run it and click *Install*. Windows may warn about an unknown publisher: *More info* → *Run anyway*.
+
+**1.** Start the game and open **Join game**.
+
+![Main menu](docs/join-game.png)
+
+**2.** Choose **Dedicated servers**, then **Add server**. Servers you add stay in this list. *Direct connect* joins right away.
+
+![Server list](docs/servers.png)
+
+**3.** Enter the address you got from the server's owner, and the password if there is one. Then select the server and click **Join**.
+
+![Add server](docs/add-server.png)
+
+New versions are announced in this list, and one click updates the mod and restarts the game.
+
+## Run a server
+
+Friends on the internet can only join if port **27420 (TCP and UDP)** is forwarded in your router. All settings are explained in `server.cfg`, which is created by the first start.
+
+### Windows
+
+1. Put **MoonServer.exe** into a folder of its own, for example `C:\MoonServer`.
+2. Run it. It makes its own copy of your installed game (about 2 GB) and asks for a name and a password.
+3. Type `stop` to save and quit.
+
+You can keep playing on the same PC: join with `127.0.0.1`.
+
+### Docker
+
+Needs about 4 GB of memory and 8 GB of disk space. The game is downloaded with a Steam account that owns it. Download [compose.yml](compose.yml), enter your Steam account name, then:
+
+```sh
+docker compose run --rm server login
+docker compose up -d
+```
+
+`login` asks for your Steam password and Steam Guard code. The settings are in `compose.yml`; everything else is kept in the Docker volume `moonserver`.
+
+### Pterodactyl
+
+Import [egg-moonsweepers.json](pterodactyl/egg-moonsweepers.json) and create a server with at least 4 GB of memory. Enter your Steam account name; the first start asks for the password in the console. If you don't want that, upload your game folder as `game`.
+
+### Bring your own world
+
+1. In the game: **Play**, select the world, **Export for server**. This creates a zip.
+2. Put the zip into the server's folder `import` and restart the server. With Docker: `docker compose cp MyWorld.zip server:/home/container/import/`, then `docker compose restart`.
+
+Your tools, money and vehicles stay yours, and the original world is not changed. Backups in `backups` can be restored the same way.
+
+### Commands
+
+`help` lists all of them. The most important ones: `status`, `players`, `say`, `save`, `backup`, `kick`, `ban`, `stop`.
+
+## Good to know
+
+* The server and all players need the same version of the game. After a game update, the mod may need an update too.
+* The connection is not encrypted. Don't use a password that you use elsewhere.
+* No game files are included. The mod is under the [MIT license](LICENSE), other parts are listed in [licenses](licenses/THIRD-PARTY.txt).

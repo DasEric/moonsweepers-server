@@ -1,0 +1,26 @@
+The mod itself is under the MIT license (file LICENSE).
+
+MoonServer.exe, the setup and the Docker image also contain the mod loader BepInEx, unchanged:
+
+  BepInEx 6.0.0-be.794 (Unity IL2CPP, win-x64)   LGPL-2.1   https://github.com/BepInEx/BepInEx
+  downloaded from https://builds.bepinex.dev/projects/bepinex_be
+
+It includes, among others:
+
+  Il2CppInterop            LGPL-3.0     https://github.com/BepInEx/Il2CppInterop
+  UnityDoorstop            LGPL-2.1     https://github.com/NeighTools/UnityDoorstop
+  HarmonyX                 MIT          https://github.com/BepInEx/HarmonyX
+  MonoMod                  MIT          https://github.com/MonoMod/MonoMod
+  Mono.Cecil               MIT          https://github.com/jbevain/cecil
+  Cpp2IL, LibCpp2IL        MIT          https://github.com/SamboyCoding/Cpp2IL
+  AsmResolver              MIT          https://github.com/Washi1337/AsmResolver
+  Iced                     MIT          https://github.com/icedland/iced
+  Dobby                    Apache-2.0   https://github.com/jmpews/Dobby
+  .NET Runtime             MIT          https://github.com/dotnet/runtime
+
+The license texts are in this folder. The source code is at the addresses above.
+
+The Docker image also contains Wine (LGPL-2.1, https://www.winehq.org), DXVK (zlib, https://github.com/doitsujin/dxvk),
+SteamCMD (Valve) and packages of Debian under their own licenses.
+
+No game files are included. "Moon Sweepers" belongs to its developer; this mod is unofficial.
