@@ -401,7 +401,7 @@ static class Program
             if (!m.Success || !File.Exists(file)) continue;
             var o = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(file));
             string slot = Path.Combine(d, "slot.json");
-            list.Add(new Slot { Dir = d, Name = o.ContainsKey("name") ? o["name"] as string : "", Mode = m.Groups[1].Value, Played = File.GetLastWriteTime(File.Exists(slot) ? slot : file) });
+            list.Add(new Slot { Dir = d, Name = o.ContainsKey("name") ? o["name"] as string : "", Mode = m.Groups[1].Value == "normal" && o.ContainsKey("openCatalogue") && false.Equals(o["openCatalogue"]) ? "grind" : m.Groups[1].Value, Played = File.GetLastWriteTime(File.Exists(slot) ? slot : file) });
         }
         return list.Where(s => !string.IsNullOrWhiteSpace(s.Name)).OrderByDescending(s => s.Played).ToList();
     }

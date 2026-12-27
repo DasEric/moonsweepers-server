@@ -21,7 +21,10 @@ internal static class Worlds
     private static string BackupFolder => Path.Combine(Settings.Root, "backups");
     private static string ActiveFile => Path.Combine(Settings.Data, "active_world.txt");
     /// <summary>Ordner der laufenden Welt.</summary>
-    public static string Running => Path.Combine(Sessions, $"slot-{MoonSaveSlots.Mode}-{MoonSaveSlots.Active}".ToLowerInvariant());
+    public static string Running => Path.Combine(Sessions, FolderOf(MoonSaveSlots.Mode, MoonSaveSlots.Active));
+
+    /// <summary>Grind-Welten liegen beim Spiel in den Ordnern der normalen; den Unterschied macht nur ein Eintrag in world.json.</summary>
+    private static string FolderOf(MoonPlayMode mode, int id) => $"slot-{MoonSaveSlots.Storage(mode)}-{id}".ToLowerInvariant();
 
     // ---- Einpacken ----
 
@@ -166,6 +169,7 @@ internal static class Worlds
             w.Mode = Settings.Mode.ToString().ToLowerInvariant();
             Plugin.L.LogWarning(Text.S($"Der Spielmodus steht nicht dabei, ich nehme \"{w.Mode}\" aus den Einstellungen", $"The game mode isn't included, using \"{w.Mode}\" from the settings"));
         }
+        if (w.Mode == "grind") w.Mode = "normal"; // siehe FolderOf
         Directory.CreateDirectory(Sessions);
         var nr = 1;
         while (Directory.Exists(Path.Combine(Sessions, $"slot-{w.Mode}-{nr}"))) nr++;
@@ -213,10 +217,10 @@ internal static class Worlds
         MoonSaveSlots.WorldEntry best = null;
         foreach (var w in worlds)
         {
-            var slot = $"slot-{w.mode}-{w.id}".ToLowerInvariant();
-            if (slot == wanted) { best = w; break; }
+            if (FolderOf(w.mode, w.id) == wanted) { best = w; wanted = ""; break; }
             if (string.Equals(w.displayName, Settings.World, StringComparison.OrdinalIgnoreCase) && (best == null || w.lastPlayedTicks > best.lastPlayedTicks)) best = w;
         }
+        if (wanted != "") Plugin.L.LogWarning(Text.S($"Die zuletzt übernommene Welt ({wanted}) ist nicht mehr da oder nicht lesbar", $"The world imported last ({wanted}) is gone or can't be read"));
         foreach (var w in worlds) if (best == null || w.id != best.id || w.mode != best.mode) Plugin.L.LogInfo(Text.S("Weitere Welt vorhanden: ", "Other world available: ") + $"\"{w.displayName}\"");
         if (best != null)
         {

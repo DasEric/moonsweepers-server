@@ -56,10 +56,14 @@ Import [egg-moonsweepers.json](pterodactyl/egg-moonsweepers.json) and create a s
 
 ### Bring your own world
 
-1. In the game: **Play**, select the world, **Export for server**. This creates a zip.
-2. Put the zip into the server's folder `import` and restart the server. With Docker: `docker compose cp MyWorld.zip server:/home/container/import/`, then `docker compose restart`.
+1. In the game (with the mod installed): **Play**, select the world, **Export for server**. The folder `Documents\Moon Sweepers Export` opens with a zip.
+2. Put the zip into the server's folder `import`. Don't unpack it.
+   * Windows: the folder is next to `MoonServer.exe`.
+   * Pterodactyl: upload it under *Files* → `import`.
+   * Docker: `docker compose cp MyWorld.zip server:/home/container/import/`
+3. Restart the server. The console says `World "..." imported`, and the server runs this world from now on. You don't have to change the world name in the settings.
 
-Your tools, money and vehicles stay yours, and the original world is not changed. Backups in `backups` can be restored the same way.
+Your tools, money and vehicles stay yours if you join with the same Steam account. The world on your PC is not changed; from then on the two are separate. Backups in `backups` can be restored the same way.
 
 ### Commands
 
