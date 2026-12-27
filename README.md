@@ -52,7 +52,7 @@ docker compose up -d
 
 ### Pterodactyl
 
-Import [egg-moonsweepers.json](pterodactyl/egg-moonsweepers.json) and create a server with at least 4 GB of memory. Enter your Steam account name; the first start asks for the password in the console. If you don't want that, upload your game folder as `game`.
+Import [egg-moonsweepers.json](pterodactyl/egg-moonsweepers.json) and create a server with at least 4 GB of memory. Enter your Steam account name; the first start asks for the password in the console and, if you use it, for Steam Guard. After that you stay signed in. If you don't want that, upload your game folder as `game`.
 
 ### Bring your own world
 

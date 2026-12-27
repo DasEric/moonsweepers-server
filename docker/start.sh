@@ -25,11 +25,27 @@ cd "$H" 2> /dev/null && [ -w . ] || fail "$H is not writable for user $(id -u)"
 
 # ---- Game files ----
 
+# Steam's own "password:" has no line break, and Pterodactyl only shows complete lines. While Steam waits for the password,
+# the terminal doesn't echo what is typed; that is the moment to say so.
+ask_for_password() {
+  local hidden=0
+  while sleep 0.3; do
+    case "$(stty -a 2> /dev/null)" in
+      *" -echo "*) [ $hidden = 1 ] || { echo; say ">>> Type your Steam password now and press Enter. It will not be shown here. <<<"; }; hidden=1 ;;
+      *) hidden=0 ;;
+    esac
+  done
+}
 steam() {
+  local hint= code
   [ -n "${STEAM_USER:-}" ] || fail "STEAM_USER is not set"
   mkdir -p "$H/steamcmd" "$GAME"
   [ -x "$H/steamcmd/steamcmd.sh" ] || cp -r /opt/steamcmd/. "$H/steamcmd/"
+  [ -t 0 ] && { ask_for_password <&0 & hint=$!; }
   "$H/steamcmd/steamcmd.sh" "$@" +@sSteamCmdForcePlatformType windows +force_install_dir "$GAME" +login "$STEAM_USER" +app_update $APP validate +quit
+  code=$?
+  [ -n "$hint" ] && { kill $hint; wait $hint; } 2> /dev/null
+  return $code
 }
 complete() { [ -f "$1/MoonSweepers.exe" ] && [ -f "$1/GameAssembly.dll" ] && [ -d "$1/MoonSweepers_Data" ]; }
 
@@ -45,7 +61,7 @@ fi
 if ! complete "$GAME"; then
   # Password and Steam Guard code are asked by Steam itself, here in the console. They are not stored by this script.
   [ -n "${STEAM_USER:-}" ] || fail "no game files. Set STEAM_USER, or put the game folder \"Moon Sweepers\" into \"game\"."
-  say "Downloading the game. Please type your Steam password and Steam Guard code if you are asked for them."
+  say "Downloading the game. Steam will ask for your password and then for Steam Guard (code, or confirm in the Steam app)."
   steam || fail "Steam did not finish. Please check your user name and password and try again."
   complete "$GAME" || fail "the game was not downloaded. Does the account own Moon Sweepers?"
 elif [ "${AUTO_UPDATE:-0}" = 1 ] && [ -n "${STEAM_USER:-}" ]; then
