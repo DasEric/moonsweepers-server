@@ -1,3 +1,5 @@
+# CURRENTLY IT HAS A MEMORY LEAK PROBLEM AND A LITTLE CPU PROBLEM IT WILL BE FIXED WITHIN THE NEXT 2/3 DAYS ( NOT LATER THAN 30.12.2026 IT WILL BE FIXED )
+
 # Moon Sweepers – Dedicated Servers
 
 An unofficial mod for [Moon Sweepers](https://store.steampowered.com/app/5335510/) that adds real dedicated servers: the world keeps its own home, nobody has to host, and everyone joins with an address.
