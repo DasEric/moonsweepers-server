@@ -54,7 +54,7 @@ public sealed class Host : MonoBehaviour
             Pre(typeof(MoonEnding), nameof(MoonEnding.Play), nameof(NoFilm));
         }
         catch (MissingMethodException e) { Hooks.Missing.Add(e.Message); }
-        Lean.Install(h);
+        Lean.Install(h); Construction.Install(h);
     }
 
     private static bool Never() => false;
@@ -69,6 +69,7 @@ public sealed class Host : MonoBehaviour
     {
         since = Time.unscaledTime;
         Application.runInBackground = true;
+        Application.SetStackTraceLogType(LogType.Log, StackTraceLogType.None); // sonst haengen an jeder gewoehnlichen Zeile in unity.log sechs weitere
         AudioListener.volume = 0f;
         Plugin.L.LogInfo($"{Settings.Name}: Moon Sweepers {Application.version}, Moon Dedicated {Plugin.Version}");
         AppDomain.CurrentDomain.ProcessExit += Exit;

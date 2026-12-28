@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using HarmonyLib;
 using Il2CppInterop.Runtime;
+using Il2CppInterop.Runtime.InteropTypes;
 using MoonCleaners;
 using UnityEngine;
 using UnityEngine.Profiling;
@@ -57,6 +59,10 @@ internal static class Lean
         Patch(h, typeof(MoonWorld), nameof(MoonWorld.CleanToolStroke), Type.EmptyTypes, new HarmonyMethod(typeof(Lean), nameof(Stroke)), new HarmonyMethod(typeof(Lean), nameof(Stroked)));
         // Staub an Mitspieler verschickt das Spiel eine Millisekunde je Bild. Bei halb so vielen Bildern braucht es zwei, sonst kaeme er halb so schnell an.
         Patch(h, typeof(MoonCrewSession), nameof(MoonCrewSession.TickDust), Type.EmptyTypes, null, new HarmonyMethod(typeof(Lean), nameof(ServeMore)));
+        // Jeder Mitspieler schickt reihum Pruefsummen seines Staubs. Fuer den Vergleich laedt das Spiel das ganze Feld, vergleicht aber erst bei der naechsten
+        // Runde. In einer grossen Welt ist es bis dahin wieder entladen: staendiges Laden, und verglichen wird nie.
+        Patch(h, typeof(MoonCrewSession), nameof(MoonCrewSession.HearDustSumsUp), Type.EmptyTypes, new HarmonyMethod(typeof(Lean), nameof(Asked)), null);
+        Patch(h, typeof(MoonWorld), nameof(MoonWorld.HearCrewDustTruth), Type.EmptyTypes, new HarmonyMethod(typeof(Lean), nameof(Compare)), new HarmonyMethod(typeof(Lean), nameof(Compared)));
     }
 
     private static void Patch(Harmony h, Type t, string name, Type[] args, HarmonyMethod before, HarmonyMethod after)
@@ -68,7 +74,7 @@ internal static class Lean
     /// <summary>Vor dem Laden der Welt: ferne Landschaft gar nicht erst bauen (Schalter des Spiels).</summary>
     public static void BeforeWorld()
     {
-        queued = seen = Array.Empty<float>(); floor = 0;
+        queued = seen = Array.Empty<float>(); floor = 0; agreed.Clear(); pending.Clear();
         try { MoonWorld.FarView = false; } catch (Exception e) { Plugin.L.LogWarning(e.Message); }
     }
 
@@ -94,6 +100,14 @@ internal static class Lean
         // Zusammengefasste Striche sind guenstiger, aber in der Schlange wachsen sie nicht mehr zusammen. Staut es sich, gehen sie deshalb einzeln hinein.
         if (n > 200) crowded = true; else if (n < 50) crowded = false;
         MoonWorld.JoinFarCrewStrokes = !crowded;
+        // Das Spiel laedt im Hintergrund und verwirft das Ergebnis, wenn nicht gleich wieder jemand nach dem Feld fragt.
+        for (int i = pending.Count - 1, loads = 2; i >= 0 && loads > 0; i--)
+        {
+            var p = pending[i];
+            if (Time.realtimeSinceStartup >= p.Until || Room.Find(p.From) == null) { pending.RemoveAt(i); continue; }
+            var c = w.chunks[p.Field];
+            if (c.cleaning == null) { w.LoadCleaning(c, false); loads--; }
+        }
     }
 
     private static void ServeMore(MoonCrewSession __instance)
@@ -120,6 +134,115 @@ internal static class Lean
         if (queued[id] > 0f && now - queued[id] < Recheck) return false;
         queued[id] = now;
         return true;
+    }
+
+    /// <summary>Eine Pruefsumme, so wie sie in der Liste des Spiels liegt.</summary>
+    private struct Sum { public int Field, Page; public ulong Value; }
+
+    /// <summary>Was fuer ein Feld zuletzt uebereinstimmte. Gilt, bis dort wieder gekehrt wird, hoechstens aber <see cref="Recheck"/> lang.</summary>
+    private sealed class Agreement { public int Revision; public float Until; public readonly Dictionary<int, ulong> Sums = new(); }
+
+    /// <summary>Pruefsummen eines Mitspielers fuer ein Feld, das erst noch geladen wird.</summary>
+    private sealed class Pending { public ulong From; public int Field, Revision; public float Until; public readonly List<Sum> Sums = new(); }
+
+    private const float Patience = 60f;
+    private const int AtOnce = 512;
+
+    private static readonly Dictionary<int, Agreement> agreed = new();
+    private static readonly List<Pending> pending = new();
+    private static readonly HashSet<int> open = new();
+    private static readonly HashSet<long> different = new();
+    private static ulong asker;
+
+    private static void Asked(ulong __0) => asker = __0;
+
+    private static Agreement Agreed(int field, int revision)
+    {
+        var now = Time.realtimeSinceStartup;
+        if (!agreed.TryGetValue(field, out var a) || a.Revision != revision || now >= a.Until) agreed[field] = a = new Agreement { Revision = revision, Until = now + Recheck };
+        return a;
+    }
+
+    private static unsafe Span<Sum> Sums(Il2CppObjectBase list)
+    {
+        var p = (byte*)IL2CPP.Il2CppObjectBaseToPtrNotNull(list); // List: Feld ab 0x10, Anzahl ab 0x18; Feld: Laenge ab 0x18, Werte ab 0x20
+        var items = *(byte**)(p + 0x10); var n = *(int*)(p + 0x18);
+        return items == null || n <= 0 || n > *(int*)(items + 0x18) ? default : new Span<Sum>(items + 0x20, n);
+    }
+
+    /// <summary>Nimmt aus der Liste, was schon verglichen ist oder auf sein Feld warten muss.</summary>
+    private static unsafe void Compare(MoonWorld __instance, Il2CppObjectBase __0, Il2CppSystem.Collections.Generic.List<Il2CppSystem.ValueTuple<int, int>> __1, out int __state)
+    {
+        __state = __1.Count; open.Clear();
+        var sums = Sums(__0); var chunks = __instance.chunks; var now = Time.realtimeSinceStartup;
+        int count = chunks.Count, field = -1, revision = 0, kept = 0; var absent = false; Agreement known = null; Pending wait = null;
+        for (var i = 0; i < sums.Length; i++)
+        {
+            var s = sums[i];
+            if (s.Field != field)
+            {
+                field = s.Field; known = null; wait = null; absent = false;
+                if (field >= 0 && field < count)
+                {
+                    var c = chunks[field];
+                    revision = c.progressRevision;
+                    if (c.cleaning != null) open.Add(field);
+                    else
+                    {
+                        absent = c.archived; // sonst gibt es dort nichts zu laden, und das Spiel vergleicht gleich
+                        if (agreed.TryGetValue(field, out var a) && a.Revision == revision && now < a.Until) known = a;
+                    }
+                }
+            }
+            if (known != null && known.Sums.TryGetValue(s.Page, out var value) && value == s.Value) continue;
+            if (absent)
+            {
+                if (wait == null)
+                {
+                    wait = pending.Find(p => p.From == asker && p.Field == field && p.Revision == revision);
+                    if (wait == null) pending.Add(wait = new Pending { From = asker, Field = field, Revision = revision });
+                    wait.Until = now + Patience;
+                }
+                wait.Sums.Add(s);
+                continue;
+            }
+            sums[kept++] = s;
+        }
+        if (kept < sums.Length) *(int*)((byte*)IL2CPP.Il2CppObjectBaseToPtrNotNull(__0) + 0x18) = kept;
+    }
+
+    /// <summary>Merkt sich, was uebereinstimmte: alles in geladenen Feldern, was das Spiel danach nicht verschicken will. Dann kommt dran, was inzwischen geladen ist.</summary>
+    private static void Compared(MoonWorld __instance, Il2CppObjectBase __0, Il2CppSystem.Collections.Generic.List<Il2CppSystem.ValueTuple<int, int>> __1, int __state)
+    {
+        var chunks = __instance.chunks;
+        if (open.Count > 0)
+        {
+            different.Clear();
+            for (int i = __state, n = __1.Count; i < n; i++) { var w = __1[i]; different.Add((long)w.Item1 << 32 | (uint)w.Item2); }
+            var field = -1; Agreement into = null;
+            foreach (var s in Sums(__0))
+            {
+                if (s.Field != field) { field = s.Field; into = open.Contains(field) ? Agreed(field, chunks[field].progressRevision) : null; }
+                if (into == null) continue;
+                if (different.Contains((long)s.Field << 32 | (uint)s.Page)) into.Sums.Remove(s.Page); else into.Sums[s.Page] = s.Value;
+            }
+        }
+        var now = Time.realtimeSinceStartup; var left = AtOnce;
+        for (var i = pending.Count - 1; i >= 0; i--)
+        {
+            var p = pending[i]; var c = chunks[p.Field];
+            // Inzwischen gekehrt: die Summen gelten nicht mehr, die naechste Runde bringt neue.
+            if (now >= p.Until || c.progressRevision != p.Revision) { pending.RemoveAt(i); continue; }
+            if (p.From != asker || c.cleaning == null) continue;
+            var into = Agreed(p.Field, p.Revision);
+            while (p.Sums.Count > 0 && left > 0)
+            {
+                var s = p.Sums[^1]; p.Sums.RemoveAt(p.Sums.Count - 1); left--;
+                if (!__instance.CompletedPage(c, s.Page) && __instance.OursDiffers(c, s.Page, s.Value)) { into.Sums.Remove(s.Page); __1.Add(new Il2CppSystem.ValueTuple<int, int>(p.Field, s.Page)); }
+                else into.Sums[s.Page] = s.Value;
+            }
+            if (p.Sums.Count == 0) pending.RemoveAt(i);
+        }
     }
 
     /// <summary>Gibt verlassene, schon gespeicherte Staubfelder zurueck. Das Spiel misst dafuer in Spielzeit, und die steht auf einem leeren Server still.</summary>

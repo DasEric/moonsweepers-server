@@ -10,7 +10,7 @@ public sealed class Client : MonoBehaviour
 
     private void Update()
     {
-        try { Room.Pump(); ServerList.Pump(); Updates.Pump(); Export.Pump(); }
+        try { Room.Pump(); ServerList.Pump(); Updates.Pump(); Export.Pump(); Construction.Pump(); }
         catch (Exception e) { Plugin.L.LogError(e); }
     }
 

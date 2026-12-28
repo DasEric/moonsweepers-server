@@ -45,7 +45,7 @@ internal static class Debug
         if (!patched) { patched = true; Patch(); }
         measuring = true;
         nextDetails = nextObjects = 0;
-        Reset(Time.unscaledTime, null);
+        Reset(Time.unscaledTime, Room.Server);
         Write($"Moon Dedicated {Plugin.Version}, Moon Sweepers {Application.version}, {SystemInfo.operatingSystem}\n" +
               $"{SystemInfo.processorType.Trim()}, {SystemInfo.processorCount} threads, limit {(cpu.Cores > 0 ? $"{cpu.Cores:0.##} cores" : "none")}, memory {(Load.Now() is { Known: true } m ? m : $"{SystemInfo.systemMemorySize} MB")}, job workers {Unity.Jobs.LowLevel.Unsafe.JobsUtility.JobWorkerCount}\n" +
               $"world \"{Settings.World}\", fps {Settings.Fps}/{Settings.IdleFps}, max_players {Settings.MaxPlayers}, save_minutes {Settings.SaveMinutes}\n" +
