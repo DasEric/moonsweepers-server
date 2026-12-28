@@ -13,7 +13,7 @@ using UnityEngine;
 namespace MoonDedicated;
 
 /// <summary>
-/// Neue Versionen auf GitHub. Der Server meldet sie nur in der Konsole; im Spiel laedt ein Klick den neuen Installer, der nach dem
+/// Neue Versionen auf GitHub. Der Server meldet sie in der Konsole, und unter Windows holt MoonServer.exe sie selbst; im Spiel laedt ein Klick den neuen Installer, der nach dem
 /// Beenden des Spiels aktualisiert und es wieder startet. Uebertragen wird nichts ausser der Abfrage selbst.
 /// </summary>
 internal static class Updates
@@ -67,9 +67,13 @@ internal static class Updates
 
     // ---- Server ----
 
+    /// <summary>So oft fragt der Server nach, in Sekunden.</summary>
+    public static float Interval => testUrl == null ? 1800f : 10f;
+    public static volatile bool Newer;
+
     public static void Announce() => Task.Run(async () =>
     {
-        try { if (await Ask()) Plugin.L.LogInfo(Text.S($"Neue Version {Latest} verfügbar: ", $"New version {Latest} available: ") + $"https://github.com/{Repo}/releases/latest"); }
+        try { if (!await Ask() || Newer) return; Newer = true; Plugin.L.LogInfo(Text.S($"Neue Version {Latest} verfügbar: ", $"New version {Latest} available: ") + $"https://github.com/{Repo}/releases/latest"); }
         catch { } // ohne Internet eben nicht
     });
 

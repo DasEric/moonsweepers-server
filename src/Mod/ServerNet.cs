@@ -164,13 +164,20 @@ internal sealed class ServerNet : IDisposable
     private void Login(Peer peer, BinaryReader r)
     {
         var link = peer.Link;
+        // Zuerst der Mod: Was danach kommt, kann bei einer anderen Version schon anders aussehen.
         var protocol = r.ReadUInt16();
+        var mod = protocol == Wire.Protocol ? Wire.Clean(r.ReadString(), 16) : "";
+        if (protocol != Wire.Protocol || mod != info.Mod)
+        {
+            log(Text.S($"{link.Ip} abgewiesen: Mod-Version {(mod == "" ? "?" : mod)}, der Server hat {info.Mod}", $"{link.Ip} refused: mod version {(mod == "" ? "?" : mod)}, the server has {info.Mod}"));
+            Refuse(peer, Refusal.Mod, info.Mod);
+            return;
+        }
         var version = Wire.Clean(r.ReadString(), 32);
         var id = r.ReadUInt64();
         var name = Wire.Clean(r.ReadString(), 48);
         var proof = r.ReadBytes(r.ReadByte());
         var key = r.ReadBytes(r.ReadByte());
-        if (protocol != Wire.Protocol) { Refuse(peer, Refusal.Mod, info.Mod); return; }
         if (version != info.Version) { Refuse(peer, Refusal.Version, info.Version); return; }
         if (id == 0 || id == owner || key.Length != 32) { Refuse(peer, Refusal.Text, "Incomplete login"); return; }
         if (HasPassword)

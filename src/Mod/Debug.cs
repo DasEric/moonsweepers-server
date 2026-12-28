@@ -14,7 +14,7 @@ using Object = UnityEngine.Object;
 
 namespace MoonDedicated;
 
-/// <summary>Befehl "debug": schreibt alle zehn Sekunden nach "logs", was Prozessor und Speicher belegt. Ausgeschaltet kostet es nichts.</summary>
+/// <summary>Befehl "debug": schreibt alle zehn Sekunden nach "logs", was Prozessor und Speicher belegt, und dazu jede Aenderung an den Bauten. Ausgeschaltet kostet es nichts.</summary>
 internal static class Debug
 {
     private const float Every = 10f, Details = 60f, Objects = 300f;
@@ -85,6 +85,13 @@ internal static class Debug
         if (__state == 0 || !stages.TryGetValue(__originalMethod, out var s)) return;
         var t = Stopwatch.GetTimestamp() - __state;
         s.Ticks += t; s.Calls++; if (t > s.Longest) s.Longest = t;
+    }
+
+    /// <summary>Einzelnes Ereignis, zum Beispiel aus dem Bauen.</summary>
+    public static void Note(string topic, string text)
+    {
+        if (!On) return;
+        try { Write($"{topic,-9} {text}"); } catch (IOException) { }
     }
 
     /// <summary>In jedem Bild.</summary>

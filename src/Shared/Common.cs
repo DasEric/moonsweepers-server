@@ -25,10 +25,15 @@ class Release
 
     public static Version Own { get { Version v = Assembly.GetExecutingAssembly().GetName().Version; return new Version(v.Major, v.Minor, v.Build); } }
 
+    class Client : WebClient // gives up after 15 seconds instead of 100 if GitHub does not answer
+    {
+        protected override WebRequest GetWebRequest(Uri u) { WebRequest r = base.GetWebRequest(u); r.Timeout = 15000; return r; }
+    }
+
     static WebClient Web()
     {
         ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; // TLS 1.2
-        var w = new WebClient();
+        var w = new Client();
         w.Headers[HttpRequestHeader.UserAgent] = "MoonDedicated/" + Own;
         return w;
     }

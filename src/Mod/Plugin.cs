@@ -59,7 +59,7 @@ public sealed class Plugin : BasePlugin
             L.LogError("Moon Dedicated doesn't match this game version and turns itself off.");
             return;
         }
-        try { Join.Install(h); Menu.Install(h); Export.Install(h); }
+        try { Join.Install(h); Menu.Install(h); Export.Install(h); Sweep.Install(h); }
         catch (Exception e)
         {
             h.UnpatchSelf();

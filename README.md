@@ -21,11 +21,11 @@ Every player needs the mod. Download **MoonSweepers-Mod-Setup.exe**, close the g
 
 ![Server list](docs/servers.png)
 
-**3.** Enter the address you got from the server's owner, and the password if there is one. Then select the server and click **Join**.
+**3.** Enter the address you got from the server's owner, and the password if there is one. Then select the server and click **Join**. After the first time, the game remembers the password.
 
 ![Add server](docs/add-server.png)
 
-New versions are announced in this list, and one click updates the mod and restarts the game.
+New versions are announced in this list, and one click updates the mod and restarts the game. **You can only join a server that has exactly the same version of the mod.**
 
 ## Run a server
 
@@ -38,6 +38,8 @@ Friends on the internet can only join if port **27420 (TCP and UDP)** is forward
 3. Type `stop` to save and quit.
 
 You can keep playing on the same PC: join with `127.0.0.1`.
+
+**Updates:** `MoonServer.exe` updates itself. It looks for a new version when it starts, and every 30 minutes while it is running. A running server only updates while nobody is online; it saves the world first and is back after about a minute. To turn this off, set `auto_update = no` in `server.cfg`.
 
 ### Docker
 
@@ -69,11 +71,11 @@ Your tools, money and vehicles stay yours if you join with the same Steam accoun
 
 `help` lists all of them. The most important ones: `status`, `players`, `say`, `save`, `backup`, `kick`, `ban`, `stop`.
 
-Is the server slow or does it use a lot of memory? Type `debug`, play for a while and type `debug` again. The file `logs/debug-….log` then shows where the load comes from. Please attach it when you open an issue.
+Is the server slow or does it use a lot of memory? Type `debug`, play for a while and type `debug` again. The file `logs/debug-….log` then shows where the load comes from. It also lists who built, moved or removed what and where, and why the server refused something. Please attach it when you open an issue.
 
 ## Good to know
 
-* The server and all players need the same version of the game. After a game update, the mod may need an update too.
+* The server and all players need the same version of the game and of the mod. After a game update, the mod may need an update too.
 * The connection is not encrypted. Don't use a password that you use elsewhere.
 * No game files are included.
 

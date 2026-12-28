@@ -54,7 +54,7 @@ internal static class Join
         Plugin.L.LogInfo($"Joining {Target.Address}");
         var net = new ClientNet(new ClientNet.Ticket
         {
-            Host = Target.Host, Port = Target.Port, Password = password, Version = Application.version,
+            Host = Target.Host, Port = Target.Port, Password = password, Version = Application.version, Mod = Plugin.Version,
             Id = MoonSteam.SteamId, Name = MoonSteam.PersonaName, Secret = Settings.Secret(),
         });
         net.OnWelcome = r => { if (Room.Client == net) Welcome(room, r); };

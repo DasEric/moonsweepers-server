@@ -308,7 +308,7 @@ internal static class Menu
                 };
             }
         }
-        else if (e.Protocol != Wire.Protocol) { state = Text.T("Different mod version: {0}", i.Mod == "" ? "?" : i.Mod); color = Amber; }
+        else if (e.Protocol != Wire.Protocol || i.Mod != Plugin.Version) { state = Text.T("Different mod version: {0}", i.Mod == "" ? "?" : i.Mod); color = Amber; }
         else if (i.Version != Application.version) { state = Text.T("Different game version: {0}", i.Version); color = Amber; }
         else if (!i.Running) { state = Text.T("Starting up"); color = Amber; }
         else if (i.Players >= i.Capacity) { state = Text.T("Full"); color = Amber; }

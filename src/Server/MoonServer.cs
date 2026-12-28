@@ -58,7 +58,6 @@ static class Program
             else verb = a;
         }
         if (Console.IsInputRedirected) quiet = true;
-        FileStream only = null;
         int code;
         try
         {
@@ -67,10 +66,10 @@ static class Program
             // The files of a world have very long names, and the game itself can't handle more than 260 characters.
             if (Root.Length > 70) throw new Problem(L.S("Der Pfad dieses Ordners ist zu lang (" + Root.Length + " Zeichen, höchstens 70). Bitte zum Beispiel nach C:\\MoonServer verschieben.", "The path of this folder is too long (" + Root.Length + " characters, 70 at most). For example, move it to C:\\MoonServer."));
             Directory.CreateDirectory(Logs);
-            try { only = new FileStream(Path.Combine(Root, "server.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 8, FileOptions.DeleteOnClose); }
+            try { Lock(); }
             catch (IOException) { throw new Problem(L.S("Der Server aus diesem Ordner läuft schon.", "The server in this folder is already running.")); }
             if (verb == "import" || verb == "world" || verb == "welt") code = World();
-            else if (verb == "") { Prepare(); Config(); code = Run(); }
+            else if (verb == "") { if (!Update(false, out code)) { Prepare(); Config(); code = Run(); } }
             else throw new Problem("\"" + verb + "\": " + L.S("kenne ich nicht. MoonServer.exe hilfe zeigt alles.", "unknown. MoonServer.exe help shows everything."));
         }
         catch (Problem p) { Say(L.S("FEHLER  ", "ERROR  ") + p.Message); code = 1; }
@@ -79,6 +78,9 @@ static class Program
         if (!quiet && code != 0) { Console.WriteLine(); Console.Write(L.S("Eingabetaste schließt das Fenster.", "Press Enter to close this window.")); Console.ReadLine(); }
         return code;
     }
+
+    static FileStream only;
+    static void Lock() { only = new FileStream(Path.Combine(Root, "server.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 8, FileOptions.DeleteOnClose); }
 
     static void Help()
     {
@@ -106,6 +108,65 @@ static class Program
         string a = Console.ReadLine();
         return string.IsNullOrWhiteSpace(a) ? preset : a.Trim();
     }
+
+    // ---- Updates ----
+
+    const int Outdated = 43; // the server stops with this code when nobody is online and there is a new version
+    static bool failed;      // don't stop the server again for an update that doesn't work
+
+    static bool Updating { get { return !failed && !Regex.IsMatch(Get("auto_update", "yes"), "^(no|nein|false|off|aus|0)$", RegexOptions.IgnoreCase); } }
+
+    // Replaces this file with the newest release and runs it. Returns false if everything stays as it is; without internet the server simply starts.
+    static bool Update(bool running, out int code)
+    {
+        code = 0;
+        string me = Assembly.GetExecutingAssembly().Location, fresh = me + ".new", old = null;
+        foreach (string f in Directory.GetFiles(Root, Path.GetFileName(me) + ".old*")) try { File.Delete(f); } catch (Exception) { } // left over from the last update
+        if (!Updating || !running && Environment.GetEnvironmentVariable("MOON_UPDATED") == "1") return false;
+        Process p;
+        try
+        {
+            Release r = Release.Latest("MoonServer.exe");
+            if (r == null || r.Version <= Release.Own) return false;
+            Say(L.S("Neue Version " + r.Version + " gefunden (bisher " + Release.Own + "), wird geladen ...", "New version " + r.Version + " found (this is " + Release.Own + "), downloading ..."));
+            r.Download(fresh);
+            Version got = AssemblyName.GetAssemblyName(fresh).Version;
+            if (new Version(got.Major, got.Minor, got.Build) != r.Version) throw new InvalidDataException(L.S("Der Download ist nicht Version ", "The download is not version ") + r.Version);
+            for (int i = 0; File.Exists(old = me + ".old" + (i == 0 ? "" : i.ToString())); i++) { }
+            File.Move(me, old); // Windows allows renaming a running program, but not replacing it
+            try
+            {
+                File.Move(fresh, me);
+                only.Dispose();
+                // This program waits, so that the window, the console and whoever started it notice nothing.
+                var info = new ProcessStartInfo(me, string.Join(" ", Environment.GetCommandLineArgs().Skip(1).Select(Quote))) { UseShellExecute = false, RedirectStandardInput = running };
+                info.EnvironmentVariables["MOON_UPDATED"] = "1";
+                if (!running) SetConsoleCtrlHandler(ctrl = delegate { return true; }, true);
+                p = Process.Start(info);
+            }
+            catch (Exception)
+            {
+                if (File.Exists(me)) File.Delete(me);
+                File.Move(old, me);
+                Lock();
+                throw;
+            }
+        }
+        catch (Exception e)
+        {
+            failed = true;
+            try { File.Delete(fresh); } catch (Exception) { }
+            Say(L.S("Kein Update möglich, weiter mit Version " + Release.Own + ": ", "No update possible, continuing with version " + Release.Own + ": ") + e.Message);
+            return false;
+        }
+        if (running) server = p; // what is typed here goes to the new program
+        p.WaitForExit();
+        code = p.ExitCode;
+        quiet = true;
+        return true;
+    }
+
+    static string Quote(string a) { return a != "" && a.IndexOfAny(new[] { ' ', '"' }) < 0 ? a : "\"" + Regex.Replace(a.Replace("\"", "\\\""), @"(\\+)$", "$1$1") + "\""; }
 
     // ---- Copy of the game ----
 
@@ -251,7 +312,13 @@ static class Program
 
     static void Config()
     {
-        if (File.Exists(Cfg)) return;
+        if (File.Exists(Cfg))
+        {
+            // Files from before 1.1.4 don't have this switch yet.
+            if (!Regex.IsMatch(File.ReadAllText(Cfg), @"^[ \t]*auto_update[ \t]*=", RegexOptions.Multiline | RegexOptions.IgnoreCase))
+                File.AppendAllText(Cfg, "\r\n" + L.S("# Soll sich MoonServer.exe selbst aktualisieren? (yes/no)", "# Should MoonServer.exe update itself? (yes/no)") + "\r\nauto_update = yes\r\n", new UTF8Encoding(false));
+            return;
+        }
         if (!quiet) { Console.WriteLine(); Console.WriteLine(L.S("Kurz einrichten. Die Eingabetaste nimmt den Vorschlag, ändern geht später in server.cfg.", "Quick setup. Enter takes the suggestion, you can change everything later in server.cfg.")); }
         string name = Ask(L.S("Name des Servers", "Name of the server"), "Moon Sweepers Server"), pass = Ask(L.S("Passwort (leer = keins)", "Password (empty = none)"), ""), max = Ask(L.S("Wie viele Spieler höchstens (1 bis 15)", "Maximum number of players (1 to 15)"), "8");
         int n;
@@ -334,6 +401,12 @@ static class Program
         {
             DateTime began = DateTime.UtcNow;
             int code = Once();
+            if (code == Outdated)
+            {
+                if (wanted || Update(true, out code)) return code;
+                failed = true;
+                continue;
+            }
             if (wanted || code == 0) return code;
             string why = code == 45 ? L.S("Der Port ist schon belegt. Bitte in server.cfg einen anderen eintragen.", "The port is already in use. Please set another one in server.cfg.")
                 : code == 20 ? L.S("Der Server-Mod passt nicht zu dieser Spielversion. Es braucht eine neuere MoonServer.exe: ", "The server mod doesn't match this game version. You need a newer MoonServer.exe: ") + "https://github.com/" + Release.Repo + "/releases"
@@ -357,6 +430,7 @@ static class Program
         };
         info.EnvironmentVariables["MOON_PARENT"] = Process.GetCurrentProcess().Id.ToString();
         info.EnvironmentVariables["MOON_SYSTEM_LANGUAGE"] = L.S("de", "en");
+        info.EnvironmentVariables["MOON_AUTO_UPDATE"] = Updating ? "1" : "0";
         info.EnvironmentVariables.Remove("DOORSTOP_DISABLE");
         Say(DateTime.Now.ToString("HH:mm:ss") + L.S("  Der Server startet, das dauert meist unter einer Minute ...", "  The server is starting, this usually takes less than a minute ..."));
         using (Process p = Process.Start(info))

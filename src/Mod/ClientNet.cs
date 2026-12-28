@@ -18,7 +18,7 @@ internal sealed class ClientNet : IDisposable
 {
     internal sealed class Ticket
     {
-        public string Host, Password, Version, Name;
+        public string Host, Password, Version, Mod, Name;
         public int Port;
         public ulong Id;
         public byte[] Secret;
@@ -120,13 +120,13 @@ internal sealed class ClientNet : IDisposable
                     var info = ServerInfo.Read(r, out var protocol);
                     if (info == null) { Fail(Fault.NotAServer); l.Close("not a server"); return; }
                     Info = info;
-                    if (protocol != Wire.Protocol) { Fail(Fault.Refused, Refusal.Mod, info.Mod); l.Close("other mod version"); return; }
+                    if (protocol != Wire.Protocol || info.Mod != ticket.Mod) { Fail(Fault.Refused, Refusal.Mod, info.Mod); l.Close("other mod version"); return; }
                     if (info.Version != ticket.Version) { Fail(Fault.Refused, Refusal.Version, info.Version); l.Close("other game version"); return; }
                     if (info.Password && string.IsNullOrEmpty(ticket.Password)) { Fail(Fault.Refused, Refusal.Password); l.Close("password missing"); return; }
                     l.MaxFrame = Wire.MaxFrame;
                     l.Send(Wire.Pack(Op.Login, w =>
                     {
-                        w.Write(Wire.Protocol); w.Write(ticket.Version); w.Write(ticket.Id); w.Write(ticket.Name ?? "");
+                        w.Write(Wire.Protocol); w.Write(ticket.Mod); w.Write(ticket.Version); w.Write(ticket.Id); w.Write(ticket.Name ?? "");
                         var proof = info.Password ? Wire.PasswordProof(Wire.PasswordKey(ticket.Password, info.Owner), info.Nonce, ticket.Id) : Array.Empty<byte>();
                         w.Write((byte)proof.Length); w.Write(proof);
                         var key = Wire.PlayerKey(ticket.Secret, info.Owner);

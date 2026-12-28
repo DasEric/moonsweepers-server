@@ -23,7 +23,7 @@ public sealed class Host : MonoBehaviour
     private const float Asleep = 0.0001f;
 
     private Step step = Step.Menu;
-    private float since, nextTick, nextSave, nextInfo, leaveSave, nextMemory, nextWarning;
+    private float since, nextTick, nextSave, nextInfo, leaveSave, nextMemory, nextWarning, nextLook;
     private bool visited; // seit dem Start war jemand da
     private int exitCode, errors;
     private Il2CppTask saving;
@@ -76,7 +76,6 @@ public sealed class Host : MonoBehaviour
         Room.Left = () => leaveSave = Time.unscaledTime + 3f; // bis dahin hat das Spiel die Sachen des Spielers eingeraeumt
         if (int.TryParse(Environment.GetEnvironmentVariable("MOON_PARENT"), out var pid))
             try { parent = System.Diagnostics.Process.GetProcessById(pid); } catch (ArgumentException) { }
-        Updates.Announce();
         if (Settings.Debug) Debug.Start();
     }
 
@@ -87,6 +86,7 @@ public sealed class Host : MonoBehaviour
         Room.Pump();
         if (step == Step.Running && Crew > 0 && Time.timeScale < 1f) Time.timeScale = 1f; // sofort, nicht erst beim naechsten Takt
         Debug.Frame(step == Step.Running ? world : null, net);
+        Construction.Watch(step == Step.Running ? world : null);
         var now = Time.unscaledTime;
         if (now < nextTick) return;
         nextTick = now + 0.25f;
@@ -208,6 +208,12 @@ public sealed class Host : MonoBehaviour
         if (World() is { } w) { Lean.Pace(w); if (saving == null) Lean.Tidy(w); }
         if (Crew > 0) visited = true;
         if (now >= nextMemory) { nextMemory = now + 15f; WatchMemory(now); }
+        if (now >= nextLook) { nextLook = now + Updates.Interval; Updates.Announce(); }
+        if (Updates.Newer && Updatable && Crew == 0 && step == Step.Running && saving == null && backing == null)
+        {
+            Plugin.L.LogInfo(Text.S($"Niemand da, aktualisiere auf Version {Updates.Latest}", $"Nobody online, updating to version {Updates.Latest}"));
+            BeginStop(Outdated);
+        }
         Calm();
     }
 
@@ -250,6 +256,9 @@ public sealed class Host : MonoBehaviour
 
     /// <summary>Mit diesem Code beendet, startet docker/start.sh den Server sofort wieder.</summary>
     internal const int Again = 42, PortInUse = 45; // nicht 5: so endet unter Wine jeder echte Absturz (0xC0000005)
+    /// <summary>Mit diesem Code beendet, holt MoonServer.exe die neue Version und startet sie.</summary>
+    private const int Outdated = 43;
+    private static bool Updatable => Environment.GetEnvironmentVariable("MOON_AUTO_UPDATE") == "1";
     internal static bool Restartable => Environment.GetEnvironmentVariable("MOON_CAN_RESTART") == "1";
 
     private static bool Sleeping => Time.timeScale < 0.5f;
@@ -351,7 +360,7 @@ public sealed class Host : MonoBehaviour
                       vergessen <Name|Nummer>    Spieler darf von einem neuen PC beitreten (nur ohne Passwort nötig)
                       fahrzeuge                  alle Fahrzeuge und ihre Besitzer
                       fahrzeugweg <Nr.>          ein Fahrzeug aus der Liste endgültig entfernen
-                      debug                      Protokoll über Last und Speicher in "logs" schreiben, an und aus
+                      debug                      Protokoll über Last, Speicher und Bauten in "logs" schreiben, an und aus
                     """, """
                     Commands:
                       status                     state of the server
@@ -368,7 +377,7 @@ public sealed class Host : MonoBehaviour
                       forget <name|id>           let a player join from a new PC (only needed without password)
                       vehicles                   all vehicles and their owners
                       removevehicle <no.>        remove a vehicle from that list for good
-                      debug                      write a log about load and memory to "logs", on and off
+                      debug                      write a log about load, memory and building to "logs", on and off
                     """));
                 break;
             case "status": Status(); break;

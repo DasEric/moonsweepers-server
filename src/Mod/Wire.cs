@@ -56,7 +56,8 @@ internal sealed class ServerInfo
 internal static class Wire
 {
     public const uint Magic = 0x5344534D; // "MSDS"
-    public const ushort Protocol = 2;
+    /// <summary>Ab 3 nennt der Spieler in der Anmeldung seine Mod-Version. Zusammen spielen nur genau gleiche Versionen, darauf achten beide Seiten.</summary>
+    public const ushort Protocol = 3;
     public const int DefaultPort = 27420;
     /// <summary>Groesse, die auch ueber IPv6 und Tunnel ohne Zerteilung durchkommt.</summary>
     public const int MaxDatagram = 1200;
