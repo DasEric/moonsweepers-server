@@ -45,6 +45,11 @@ internal static class Lean
         Pre(typeof(MoonCleanMask), nameof(MoonCleanMask.PaintCore), nameof(Quietly));
         // Schraege Kanten zwischen Staub und Boden, reine Anzeige ohne Kollision.
         Pre(typeof(MoonWorld), nameof(MoonWorld.UpdateDustBanks), nameof(Never));
+        // Reifenspuren und Fussabdruecke, reine Anzeige auf einer Karte mit 4096 x 4096 Punkten. Das Spiel rechnet sie samt ihren Verkleinerungen in jedem Bild
+        // neu, sobald irgendwo auf dem Mond ein Rad rollt. Ohne Grafikkarte kostet allein das mehr als die ganze uebrige Welt.
+        Pre(typeof(MoonVehicleTracks), nameof(MoonVehicleTracks.LateUpdate), nameof(Never));
+        Pre(typeof(MoonPlayerVisual), nameof(MoonPlayerVisual.StepPrints), nameof(Never));
+        Pre(typeof(MoonDustPrints), nameof(MoonDustPrints.LateUpdate), nameof(Never));
         // Anzeigen am Bildschirmrand samt Minikarte.
         Pre(typeof(MoonPlayerHud), nameof(MoonPlayerHud.LateUpdate), nameof(Never));
         // Sucht die eigene Figur in jedem Bild unter allen Objekten. Die des Servers ist abgeschaltet und wird nie gefunden.
