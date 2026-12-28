@@ -79,7 +79,10 @@ if [ "$(cat "$GAME/.moonserver" 2>/dev/null)" != "$want" ] || [ ! -f "$GAME/winh
 fi
 [ -f server.cfg ] || cp /opt/moonserver.cfg server.cfg
 [ -f .pteroignore ] || printf 'game\nsteamcmd\nSteam\n.wine\n.steam\nlogs\n' > .pteroignore
-mkdir -p logs data import backups
+mkdir -p logs data import backups mods
+# Further mods. The copy is made anew on every start, so an update of the server doesn't lose them.
+rm -rf "$GAME/BepInEx/plugins/mods" && cp -r mods "$GAME/BepInEx/plugins/" || fail "the folder \"mods\" could not be copied (disk full?)"
+[ -z "$(ls -A mods)" ] || say "Additional mods: $(ls mods | sed 's/$/,/' | tr '\n' ' ' | sed 's/, $//')"
 # Pterodactyl assigns the port.
 [ -n "${SERVER_PORT:-}" ] && export MOON_PORT=$SERVER_PORT
 export MOON_SYSTEM_LANGUAGE=${MOON_SYSTEM_LANGUAGE:-en}

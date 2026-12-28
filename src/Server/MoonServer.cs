@@ -8,7 +8,7 @@
 //            --yes            ask nothing, use the defaults
 //            --saves "folder", --steam <id>, --world "name"   answers for "import"
 //
-// The game folder and your saves are only read. Everything else is next to this file: game, data, import, backups, logs, server.cfg.
+// The game folder and your saves are only read. Everything else is next to this file: game, data, import, backups, mods, logs, server.cfg.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -218,6 +218,7 @@ static class Program
             Say(L.S("Mod-Lader und Server-Mod sind eingerichtet.", "Mod loader and server mod are set up."));
         }
         if (fresh) Reuse(source);
+        Mods();
         File.WriteAllLines(State, new[] { source ?? old(0), stamp, mine });
     }
 
@@ -293,6 +294,23 @@ static class Program
                 }
             return id;
         }
+    }
+
+    // Further mods. The copy is made anew on every start, so an update of the server doesn't lose them.
+    static void Mods()
+    {
+        string from = Path.Combine(Root, "mods"), to = Path.Combine(Copy, @"BepInEx\plugins\mods");
+        Directory.CreateDirectory(from);
+        if (Directory.Exists(to)) Directory.Delete(to, true);
+        foreach (string f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+        {
+            string file = Path.Combine(to, f.Substring(from.Length + 1));
+            Directory.CreateDirectory(Path.GetDirectoryName(file));
+            File.Copy(f, file, true);
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+        string names = string.Join(", ", Directory.GetFileSystemEntries(from).Select(Path.GetFileName));
+        if (names != "") Say(L.S("Weitere Mods: ", "Additional mods: ") + names);
     }
 
     // If the game already has a mod loader, there are finished libraries. That saves a minute and the download on the first start.

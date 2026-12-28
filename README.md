@@ -67,6 +67,10 @@ Import [egg-moonsweepers.json](pterodactyl/egg-moonsweepers.json) and create a s
 
 Your tools, money and vehicles stay yours if you join with the same Steam account. The world on your PC is not changed; from then on the two are separate. Backups in `backups` can be restored the same way.
 
+### Other mods
+
+The server calculates the world, so mods that add buildings or machines have to run there too. Put their files (whatever belongs into `BepInEx/plugins`) into the server's folder `mods` and restart it. They stay there when the server updates. Every player needs the same mods. Don't remove such a mod later: what was built with it would turn into something else.
+
 ### Commands
 
 `help` lists all of them. The most important ones: `status`, `players`, `say`, `save`, `backup`, `kick`, `ban`, `stop`.
