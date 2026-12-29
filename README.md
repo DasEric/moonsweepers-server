@@ -43,14 +43,35 @@ You can keep playing on the same PC: join with `127.0.0.1`.
 
 ### Docker
 
-Needs 6 GB of memory (8 GB for a big world) and 8 GB of disk space. The game is downloaded with a Steam account that owns it. Download [compose.yml](compose.yml), enter your Steam account name, then:
+Needs 6 GB of memory (8 GB for a big world) and 8 GB of disk space. The game is downloaded with a Steam account that owns it: `login` asks for your Steam password and Steam Guard code, and only has to be run once.
+
+The image is `ghcr.io/daseric/moonsweepers-server:latest`. For a fixed version, use its number instead of `latest`, for example `1.1.6`.
+
+**With Compose:** download [compose.yml](compose.yml), enter your Steam account name, then:
 
 ```sh
 docker compose run --rm server login
 docker compose up -d
 ```
 
-`login` asks for your Steam password and Steam Guard code. The settings are in `compose.yml`; everything else is kept in the Docker volume `moonserver`.
+**Without Compose:**
+
+```sh
+docker run --rm -it -e STEAM_USER=your_steam_name -v moonserver:/home/container ghcr.io/daseric/moonsweepers-server:latest login
+
+docker run -dit --name moonserver --restart unless-stopped --stop-timeout 90 \
+  -p 27420:27420/tcp -p 27420:27420/udp \
+  -v moonserver:/home/container \
+  -e MOON_NAME="Moon Sweepers Server" -e MOON_PASSWORD="" -e MOON_MAX_PLAYERS=8 \
+  ghcr.io/daseric/moonsweepers-server:latest
+```
+
+Every setting of `server.cfg` also works as a variable: `MOON_` and its name in capital letters. World, game and backups are kept in the Docker volume `moonserver`.
+
+| | With Compose | Without Compose |
+|---|---|---|
+| Console (leave it with Ctrl+P, Ctrl+Q) | `docker compose attach server` | `docker attach moonserver` |
+| Update | `docker compose pull`, then `docker compose up -d` | `docker pull` the image, `docker stop moonserver`, `docker rm moonserver`, then the second command again |
 
 ### Pterodactyl
 
@@ -62,7 +83,7 @@ Import [egg-moonsweepers.json](pterodactyl/egg-moonsweepers.json) and create a s
 2. Put the zip into the server's folder `import`. Don't unpack it.
    * Windows: the folder is next to `MoonServer.exe`.
    * Pterodactyl: upload it under *Files* → `import`.
-   * Docker: `docker compose cp MyWorld.zip server:/home/container/import/`
+   * Docker: `docker compose cp MyWorld.zip server:/home/container/import/`, or without Compose `docker cp MyWorld.zip moonserver:/home/container/import/`
 3. Restart the server. The console says `World "..." imported`, and the server runs this world from now on. You don't have to change the world name in the settings.
 
 Your tools, money and vehicles stay yours if you join with the same Steam account. The world on your PC is not changed; from then on the two are separate. Backups in `backups` can be restored the same way.
