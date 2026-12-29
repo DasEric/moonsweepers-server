@@ -3,8 +3,8 @@
 //
 //   no arguments                        window
 //   /folder "game"                      window with this game folder
-//   /go "game"                          same, and installs right away (used after downloading a newer installer)
-//   /update "game" <pid> steam          waits until the game has closed, updates and starts it again (used by the mod)
+//   /go "game"                          same, and installs right away (also used to start again as administrator)
+//   /update "game" <pid> steam          waits until the game has closed, updates and starts it again (used by versions up to 1.1.6 of the mod)
 //   /silent install   ["game"]          no window, returns 0 if everything went fine
 //   /silent uninstall ["game"]
 //   /silent detect    ["game"]          prints the game folder
@@ -164,7 +164,6 @@ class Window : Form
     readonly Label state = new Label();
     readonly Button install, remove, browse;
     readonly Label version;
-    volatile Release newer; // a newer installer on GitHub
     bool busy;
 
     Label Line(string t, int x, int y, int w, int h, float size, Color c)
@@ -218,7 +217,10 @@ class Window : Form
         Controls.Add(state);
         install = Push("", 22, 244, 280, 48, Orange, Dark, 13, delegate { Run(true); });
         remove = Push(L.S("Entfernen", "Uninstall"), 318, 244, 280, 48, Btn, Cream, 12, delegate { Run(false); });
-        Line(L.S("Im Spiel: Spiel beitreten > Eigene Server.", "In the game: Join game > Dedicated servers."), 20, 310, 580, 22, 10, Dim);
+        Line(L.S("Im Spiel: Spiel beitreten > Eigene Server.", "In the game: Join game > Dedicated servers."), 20, 310, 300, 22, 10, Dim);
+        var page = new LinkLabel { Text = L.S("Neueste Version auf GitHub", "Latest version on GitHub"), Location = new Point(318, 310), Size = new Size(280, 22), TextAlign = ContentAlignment.TopRight, Font = new Font("Segoe UI", 10), LinkColor = Orange, ActiveLinkColor = Cream, LinkBehavior = LinkBehavior.HoverUnderline, BackColor = Color.Transparent };
+        page.LinkClicked += delegate { try { Process.Start(new ProcessStartInfo(Release.Page) { UseShellExecute = true }); } catch (Exception) { } };
+        Controls.Add(page);
         Line(L.S("Der Mod wird mit BepInEx geladen (LGPL-2.1). Dateien und Spielstände des Spiels werden nicht verändert.", "The mod is loaded by BepInEx (LGPL-2.1). Files and saves of the game are not changed."), 20, 336, 590, 40, 9, Dim);
         path.Text = start ?? Game.Find() ?? "";
         Check();
@@ -227,7 +229,6 @@ class Window : Form
             install.Select();
             if (restart != null) Update(pid, restart);
             else if (go) Run(true);
-            else Background(delegate { Release r = Release.Latest(Program.Setup); if (r != null && r.Version > Release.Own) newer = r; }, delegate { if (!busy) Check(); });
         };
     }
 
@@ -256,12 +257,11 @@ class Window : Form
         remove.BackColor = remove.Enabled ? Btn : Row;
         install.Text = there ? L.S("Aktualisieren", "Update") : L.S("Installieren", "Install");
         if (busy) return;
-        string more = newer == null ? "" : "\n" + L.S("Version " + newer.Version + " ist erschienen und wird beim Installieren geladen.", "Version " + newer.Version + " is out and will be downloaded when you install.");
         if (path.Text.Trim() == "") Say(L.S("Das Spiel wurde nicht gefunden. Bitte den Ordner „Moon Sweepers“ auswählen.\nIn Steam: Rechtsklick auf das Spiel > Verwalten > Lokale Dateien durchsuchen.",
             "The game wasn't found. Please choose the folder \"Moon Sweepers\".\nIn Steam: right-click the game > Manage > Browse local files."), Color.Khaki);
         else if (g == null) Say(L.S("In diesem Ordner liegt Moon Sweepers nicht.\nGesucht wird der Ordner „Moon Sweepers“ unter steamapps\\common.", "Moon Sweepers isn't in this folder.\nLook for the folder \"Moon Sweepers\" in steamapps\\common."), Color.Khaki);
-        else if (there) Say(L.S("Version " + Mod.VersionOf(g) + " ist installiert.", "Version " + Mod.VersionOf(g) + " is installed.") + more, Good);
-        else Say(L.S("Spiel gefunden. Bereit zum Installieren.", "Game found. Ready to install.") + more, Good);
+        else if (there) Say(L.S("Version " + Mod.VersionOf(g) + " ist installiert.", "Version " + Mod.VersionOf(g) + " is installed."), Good);
+        else Say(L.S("Spiel gefunden. Bereit zum Installieren.", "Game found. Ready to install."), Good);
     }
 
     void Choose()
@@ -284,7 +284,6 @@ class Window : Form
     {
         string g = Chosen;
         if (g == null || busy) return;
-        if (ins && newer != null) { Fetch(g); return; }
         if (Game.Running(g)) { MessageBox.Show(this, L.S("Moon Sweepers läuft noch. Bitte erst speichern und das Spiel beenden.", "Moon Sweepers is still running. Please save and quit the game first."), base.Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
         if (NeedsAdmin(g)) { Elevate((ins ? "/go" : "/folder") + " \"" + g + "\""); return; }
         if (!ins && MessageBox.Show(this, L.S("Den Mod aus dem Spielordner entfernen?", "Remove the mod from the game folder?"), base.Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
@@ -315,25 +314,7 @@ class Window : Form
         return false;
     }
 
-    // Loads the newer installer and lets it do the rest.
-    void Fetch(string g)
-    {
-        Release r = newer;
-        string to = Path.Combine(Path.GetTempPath(), "moondedicated-" + Guid.NewGuid().ToString("N"), Program.Setup);
-        busy = true;
-        Check();
-        Say(L.S("Lade Version ", "Downloading version ") + r.Version + " …", Cream);
-        Background(delegate { Directory.CreateDirectory(Path.GetDirectoryName(to)); r.Download(to); }, delegate(Exception bad)
-        {
-            busy = false;
-            if (bad == null) try { Process.Start(new ProcessStartInfo(to, "/go \"" + g + "\"") { UseShellExecute = true }); Close(); return; } catch (Exception e) { bad = e; }
-            newer = null; // then this version has to do
-            Check();
-            Say(L.S("Die neue Version ließ sich nicht laden (", "The new version couldn't be downloaded (") + bad.Message + L.S(").\nMit „" + install.Text + "“ geht es mit Version " + Release.Own + " weiter.", ").\nPress \"" + install.Text + "\" to continue with version " + Release.Own + "."), Color.Khaki);
-        });
-    }
-
-    // Started by the mod: the game is closing right now.
+    // Started by the button "Update & restart" in versions up to 1.1.6 of the mod: the game is closing right now.
     void Update(int pid, string restart)
     {
         string g = Chosen;

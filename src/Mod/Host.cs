@@ -23,7 +23,8 @@ public sealed class Host : MonoBehaviour
     private const float Asleep = 0.0001f;
 
     private Step step = Step.Menu;
-    private float since, nextTick, nextSave, nextInfo, leaveSave, nextMemory, nextWarning, nextLook;
+    private float since, nextTick, nextSave, nextInfo, leaveSave, nextMemory, nextWarning;
+    private bool announced; // neue Version schon gemeldet
     private bool visited; // seit dem Start war jemand da
     private int exitCode, errors;
     private Il2CppTask saving;
@@ -208,12 +209,8 @@ public sealed class Host : MonoBehaviour
         if (World() is { } w) { Lean.Pace(w); if (saving == null) Lean.Tidy(w); }
         if (Crew > 0) visited = true;
         if (now >= nextMemory) { nextMemory = now + 15f; WatchMemory(now); }
-        if (now >= nextLook) { nextLook = now + Updates.Interval; Updates.Announce(); }
-        if (Updates.Newer && Updatable && Crew == 0 && step == Step.Running && saving == null && backing == null)
-        {
-            Plugin.L.LogInfo(Text.S($"Niemand da, aktualisiere auf Version {Updates.Latest}", $"Nobody online, updating to version {Updates.Latest}"));
-            BeginStop(Outdated);
-        }
+        Updates.Check();
+        if (!announced && Updates.Latest != "") { announced = true; Plugin.L.LogInfo(Text.S($"Neue Version {Updates.Latest} verfügbar: ", $"New version {Updates.Latest} available: ") + Updates.Page); }
         Calm();
     }
 
@@ -256,9 +253,6 @@ public sealed class Host : MonoBehaviour
 
     /// <summary>Mit diesem Code beendet, startet docker/start.sh den Server sofort wieder.</summary>
     internal const int Again = 42, PortInUse = 45; // nicht 5: so endet unter Wine jeder echte Absturz (0xC0000005)
-    /// <summary>Mit diesem Code beendet, holt MoonServer.exe die neue Version und startet sie.</summary>
-    private const int Outdated = 43;
-    private static bool Updatable => Environment.GetEnvironmentVariable("MOON_AUTO_UPDATE") == "1";
     internal static bool Restartable => Environment.GetEnvironmentVariable("MOON_CAN_RESTART") == "1";
 
     private static bool Sleeping => Time.timeScale < 0.5f;

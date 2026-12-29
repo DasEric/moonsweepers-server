@@ -95,7 +95,7 @@ internal static class Menu
         Fill(notice, MoonSimpleKit.Rounded(false), new Color(0.13f, 0.14f, 0.19f, 1f));
         Fill(notice, MoonSimpleKit.Rounded(true), new Color(1f, 0.48f, 0.18f, 0.9f));
         noticeText = m.kit.Text(notice, "", 22f, 0f, 740f, 70f, 23f, White, true, TextAlignmentOptions.MidlineLeft);
-        update = m.kit.NewChip(notice, Text.T("Update & restart"), 800f, 11f, 48f, 21f, (Action)Updates.Install, null, null, true);
+        update = m.kit.NewChip(notice, Text.T("Download page"), 800f, 11f, 48f, 21f, (Action)Updates.Open, null, null, true);
         notice.gameObject.SetActive(false);
         menu = m;
         Arrange();
@@ -105,7 +105,7 @@ internal static class Menu
     private static void Notice()
     {
         if (menu == null || notice == null) return;
-        var show = menu.serverView == Own && Updates.Now is (Updates.State.Available or Updates.State.Loading or Updates.State.Ready or Updates.State.Failed);
+        var show = menu.serverView == Own && Updates.Latest != "";
         if (notice.gameObject.activeSelf != show)
         {
             notice.gameObject.SetActive(show);
@@ -113,18 +113,9 @@ internal static class Menu
             r.sizeDelta = new Vector2(r.sizeDelta.x, show ? 888f - 14f - 197f : listHeight);
         }
         if (!show) return;
-        var ready = Updates.Now is Updates.State.Available or Updates.State.Failed;
-        noticeText.text = Updates.Now switch
-        {
-            Updates.State.Available => Text.T("Mod update {0} is available", Updates.Latest),
-            Updates.State.Failed => Text.T("The update couldn't be downloaded. Check your internet connection."),
-            _ => Text.T("Downloading update … {0} %", Updates.Percent),
-        };
-        noticeText.color = Updates.Now == Updates.State.Failed ? Red : White;
+        noticeText.text = Text.T("Mod update {0} is available", Updates.Latest);
         noticeText.enableAutoSizing = true; noticeText.fontSizeMin = 14f; noticeText.fontSizeMax = 23f;
         Fit(update, 796f, 11f, 276f, 48f);
-        update.enabled = update.button.interactable = ready;
-        update.rect.gameObject.SetActive(ready);
     }
 
     private static float Right(Chip c) => c.rect.anchoredPosition.x + c.rect.rect.width;

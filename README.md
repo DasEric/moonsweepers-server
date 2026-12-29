@@ -25,7 +25,7 @@ Every player needs the mod. Download **MoonSweepers-Mod-Setup.exe**, close the g
 
 ![Add server](docs/add-server.png)
 
-New versions are announced in this list, and one click updates the mod and restarts the game. **You can only join a server that has exactly the same version of the mod.**
+New versions are announced in this list, with a button that opens the download page. Close the game and run the new setup to update. **You can only join a server that has exactly the same version of the mod.**
 
 ## Run a server
 
@@ -39,7 +39,7 @@ Friends on the internet can only join if port **27420 (TCP and UDP)** is forward
 
 You can keep playing on the same PC: join with `127.0.0.1`.
 
-**Updates:** `MoonServer.exe` updates itself. It looks for a new version when it starts, and every 30 minutes while it is running. A running server only updates while nobody is online; it saves the world first and is back after about a minute. To turn this off, set `auto_update = no` in `server.cfg`.
+**Updates:** The console tells you when there is a new version. Type `stop`, replace `MoonServer.exe` with the new one from the [download page](https://github.com/DasEric/moonsweepers-server/releases/latest) and start it again. Your world and settings stay.
 
 ### Docker
 
@@ -102,6 +102,7 @@ Is the server slow or does it use a lot of memory? Type `debug`, play for a whil
 
 * The server and all players need the same version of the game and of the mod. After a game update, the mod may need an update too.
 * The connection is not encrypted. Don't use a password that you use elsewhere.
+* The mod only asks GitHub for the number of the newest version. It never downloads or installs an update by itself.
 * No game files are included.
 
 ## License
