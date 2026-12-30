@@ -17,6 +17,8 @@ internal static class Room
 {
     /// <summary>Kennung unserer Lobbys in den oberen 16 Bit. Steam vergibt solche Nummern nicht (dort 0x0186...).</summary>
     public const ulong Mark = 0x4D53;
+    /// <summary>Laenge eines Eintrags. Andere Mods hinterlegen hier Inhaltslisten, Moon Sweepers Expansion zum Beispiel ueber 10000 Zeichen.</summary>
+    public const int MaxValue = 32768;
 
     internal sealed class Member { public ulong Id; public string Name; public readonly Dictionary<string, string> Data = new(); }
 
@@ -108,7 +110,7 @@ internal static class Room
         net.OnMemberData = (peer, key, value) =>
         {
             var m = Find(peer.Id);
-            if (m == null || value.Length > 4096 || m.Data.Count > 64 && !m.Data.ContainsKey(key)) return;
+            if (m == null || value.Length > MaxValue || m.Data.Count > 64 && !m.Data.ContainsKey(key)) return;
             m.Data[key] = value;
             membersChanged = true;
             net.Broadcast(MemberDataFrame(peer.Id, key, value), peer.Id);

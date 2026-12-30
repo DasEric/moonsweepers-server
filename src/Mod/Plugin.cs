@@ -35,7 +35,7 @@ public sealed class Plugin : BasePlugin
             MoonDataMove.dataFolder = Settings.Data;
             Hooks.Common(h);
             Hooks.WithoutSteam(h);
-            Host.Install(h); Takeover.Install(h);
+            Host.Install(h); Takeover.Install(h); Relay.Install(true);
             if (Hooks.Missing.Count > 0)
             {
                 L.LogFatal(Text.S("Der Server passt nicht zu dieser Spielversion: ", "This server doesn't match this game version: ") + string.Join(", ", Hooks.Missing));

@@ -25,7 +25,7 @@ internal sealed class ClientNet : IDisposable
     }
 
     private readonly Ticket ticket;
-    private readonly ConcurrentQueue<Mail>[] inbox = Enumerable.Range(0, ServerNet.Channels).Select(_ => new ConcurrentQueue<Mail>()).ToArray();
+    public readonly Inbox Inbox = new();
     private readonly ConcurrentDictionary<ulong, int> pings = new();
     public readonly ConcurrentQueue<Action> Main = new();
     private Link link;
@@ -48,6 +48,7 @@ internal sealed class ClientNet : IDisposable
     public bool UdpAlive => Environment.TickCount64 - Interlocked.Read(ref udpHeard) < 8000;
     public int Rtt => UdpAlive && udpRtt >= 0 ? udpRtt : link?.Rtt ?? -1;
     public int Pending => link?.Pending ?? 0;
+    public bool Knows(ulong id) => pings.ContainsKey(id);
     public int PingOf(ulong id) => pings.TryGetValue(id, out var p) && p >= 0 && Rtt >= 0 ? p + Rtt : -1;
 
     public void Start() => new Thread(Dial) { IsBackground = true, Name = "Server dial" }.Start();
@@ -107,10 +108,10 @@ internal sealed class ClientNet : IDisposable
     {
         try
         {
-            if (op == Op.Game && body.Length > 9 && welcomed)
+            if (op == Op.Game && body.Length > Wire.GameHead && welcomed)
             {
-                var c = body[0];
-                if (c < inbox.Length) inbox[c].Enqueue(new Mail(BinaryPrimitives.ReadUInt64LittleEndian(body.AsSpan(1)), body, 9, body.Length - 9));
+                var (channel, from) = Wire.ReadGame(body);
+                Inbox.Add(channel, new Mail(from, body, Wire.GameHead, body.Length - Wire.GameHead));
                 return;
             }
             var r = Wire.Reader(body);
@@ -168,7 +169,7 @@ internal sealed class ClientNet : IDisposable
 
     // ---- Spielnachrichten ----
 
-    public bool Send(ulong to, byte channel, ReadOnlySpan<byte> data, bool reliable)
+    public bool Send(ulong to, int channel, ReadOnlySpan<byte> data, bool reliable)
     {
         if (!welcomed || link.Closed) return false;
         if (!reliable)
@@ -181,8 +182,6 @@ internal sealed class ClientNet : IDisposable
         }
         return link.Send(Wire.PackGame(channel, to, data));
     }
-
-    public bool TryTake(int channel, out Mail mail) { mail = default; return channel < inbox.Length && inbox[channel].TryDequeue(out mail); }
 
     public void SendMemberData(string key, string value) => link?.Send(Wire.Pack(Op.MemberData, w => { w.Write(key); w.Write(value ?? ""); }));
 
@@ -220,8 +219,11 @@ internal sealed class ClientNet : IDisposable
                 var ms = (int)(Environment.TickCount64 - BinaryPrimitives.ReadInt64LittleEndian(b.AsSpan(Gram.Head)));
                 if (ms is >= 0 and < 30000) udpRtt = udpRtt < 0 ? ms : (udpRtt * 3 + ms + 2) / 4;
             }
-            else if (kind == Gram.Data && n > Gram.DataHead && b[Gram.Head] < inbox.Length)
-                inbox[b[Gram.Head]].Enqueue(new Mail(BinaryPrimitives.ReadUInt64LittleEndian(b.AsSpan(Gram.Head + 1)), b[Gram.DataHead..n], 0, n - Gram.DataHead));
+            else if (kind == Gram.Data && n > Gram.DataHead)
+            {
+                var (channel, sender) = Wire.ReadGame(b.AsSpan(Gram.Head));
+                Inbox.Add(channel, new Mail(sender, b[Gram.DataHead..n], 0, n - Gram.DataHead));
+            }
         }
     }
 

@@ -69,6 +69,7 @@ internal static class Join
     private static void Welcome(ulong room, System.IO.BinaryReader r)
     {
         if (MoonSteamLobby.requestedRoom != room) { MoonSteamLobby.nativeJoin = 0; Room.Client.Dispose(); Room.Client = null; Next(); return; }
+        Relay.Install(false);
         Room.Enter(r);
         if (Target != null) { Target.Password = password; ServerList.Joined(Target); }
         // Bis hierher galt die Nummer aus der Serverliste, ab jetzt die, die der Server selbst fuehrt.

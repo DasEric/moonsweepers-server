@@ -31,11 +31,11 @@ internal sealed class Peer
 /// </summary>
 internal sealed class ServerNet : IDisposable
 {
-    public const int Channels = 3, MaxPending = 48, MaxPerAddress = 12, SlowLimit = 48 << 20;
+    public const int MaxPending = 48, MaxPerAddress = 12, SlowLimit = 48 << 20;
 
     private readonly ConcurrentDictionary<ulong, Peer> players = new(), tokens = new();
     private readonly ConcurrentDictionary<Peer, byte> all = new();
-    private readonly ConcurrentQueue<Mail>[] inbox = Enumerable.Range(0, Channels).Select(_ => new ConcurrentQueue<Mail>()).ToArray();
+    public readonly Inbox Inbox = new();
     private readonly ConcurrentDictionary<string, (int fails, long until)> wrong = new();
     /// <summary>Fuer den Spielfaden: Anmeldungen, Abgaenge und Lobby-Eintraege in der Reihenfolge ihres Eintreffens.</summary>
     public readonly ConcurrentQueue<Action> Main = new();
@@ -233,29 +233,31 @@ internal sealed class ServerNet : IDisposable
     {
         switch (op)
         {
-            case Op.Game when body.Length >= 9:
+            case Op.Game when body.Length > Wire.GameHead:
                 Interlocked.Add(ref BytesIn, body.Length);
-                Route(peer, body[0], BinaryPrimitives.ReadUInt64LittleEndian(body.AsSpan(1)), body, 9, body.Length - 9, true);
+                Route(peer, body, 0, body.Length, true);
                 break;
-            case Op.MemberData when body.Length < 8192:
+            case Op.MemberData when body.Length < 4 * Room.MaxValue:
             {
                 using var r = Wire.Reader(body);
                 string key = r.ReadString(), value = r.ReadString();
-                if (key.Length is > 0 and < 64) Main.Enqueue(() => OnMemberData(peer, key, value));
+                if (key.Length is > 0 and < 256) Main.Enqueue(() => OnMemberData(peer, key, value));
                 break;
             }
             case Op.Bye: peer.Link.Close("left"); break;
         }
     }
 
-    private void Route(Peer from, byte channel, ulong to, byte[] b, int at, int length, bool reliable)
+    /// <summary>Ab "start" stehen Kanal, Empfaenger und Inhalt. Welchem Mod ein Kanal gehoert, ist dem Server gleich.</summary>
+    private void Route(Peer from, byte[] b, int start, int end, bool reliable)
     {
-        if (channel >= Channels || length <= 0) return;
-        if (to == owner) { inbox[channel].Enqueue(new Mail(from.Id, b, at, length)); return; }
-        if (to != from.Id && players.TryGetValue(to, out var peer)) Deliver(peer, from.Id, channel, b.AsSpan(at, length), reliable);
+        var (channel, to) = Wire.ReadGame(b.AsSpan(start));
+        var at = start + Wire.GameHead;
+        if (to == owner) { Inbox.Add(channel, new Mail(from.Id, b, at, end - at)); return; }
+        if (to != from.Id && players.TryGetValue(to, out var peer)) Deliver(peer, from.Id, channel, b.AsSpan(at, end - at), reliable);
     }
 
-    private bool Deliver(Peer to, ulong from, byte channel, ReadOnlySpan<byte> data, bool reliable)
+    private bool Deliver(Peer to, ulong from, int channel, ReadOnlySpan<byte> data, bool reliable)
     {
         Interlocked.Add(ref BytesOut, data.Length);
         if (!reliable)
@@ -273,9 +275,7 @@ internal sealed class ServerNet : IDisposable
     }
 
     /// <summary>Spielfaden: Nachricht des Servers an einen Spieler.</summary>
-    public bool Send(ulong to, byte channel, ReadOnlySpan<byte> data, bool reliable) => players.TryGetValue(to, out var p) && Deliver(p, owner, channel, data, reliable);
-
-    public bool TryTake(int channel, out Mail mail) { mail = default; return channel < Channels && inbox[channel].TryDequeue(out mail); }
+    public bool Send(ulong to, int channel, ReadOnlySpan<byte> data, bool reliable) => players.TryGetValue(to, out var p) && Deliver(p, owner, channel, data, reliable);
 
     public Peer Find(ulong id) => players.TryGetValue(id, out var p) ? p : null;
     public ICollection<Peer> Players => players.Values;
@@ -325,7 +325,7 @@ internal sealed class ServerNet : IDisposable
                         break;
                     case Gram.Data when n > Gram.DataHead:
                         Interlocked.Add(ref BytesIn, n);
-                        Route(peer, b[Gram.Head], BinaryPrimitives.ReadUInt64LittleEndian(b.AsSpan(Gram.Head + 1)), b[Gram.DataHead..n], 0, n - Gram.DataHead, false);
+                        Route(peer, b[Gram.Head..n], 0, n - Gram.Head, false);
                         break;
                 }
             }

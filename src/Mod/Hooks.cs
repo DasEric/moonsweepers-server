@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.InteropServices;
 using HarmonyLib;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using MoonCleaners;
@@ -71,6 +70,10 @@ internal static unsafe class Hooks
         foreach (var n in new[] { nameof(SteamFriends.SetRichPresence), nameof(SteamFriends.RequestUserInformation), nameof(SteamFriends.GetFriendRelationship), nameof(SteamFriends.GetMediumFriendAvatar) })
             Pre(typeof(SteamFriends), n, nameof(Skip));
         Pre(typeof(SteamUtils), nameof(SteamUtils.IsSteamRunningOnSteamDeck), nameof(Skip));
+        Pre(typeof(SteamUser), nameof(SteamUser.GetSteamID), nameof(MyId));
+        var nm = typeof(SteamNetworkingMessages);
+        Pre(nm, nameof(SteamNetworkingMessages.SendMessageToUser), nameof(SendMessageToUser));
+        foreach (var n in new[] { nameof(SteamNetworkingMessages.AcceptSessionWithUser), nameof(SteamNetworkingMessages.CloseSessionWithUser), nameof(SteamNetworkingMessages.CloseChannelWithUser) }) Pre(nm, n, nameof(SessionYes));
     }
 
     public static bool Skip() => false;
@@ -165,14 +168,14 @@ internal static unsafe class Hooks
         if (data == null || length <= 0 || length > data.Length || !MoonSteamLobby.CanExchangeWith(to)) return false;
         MoonSteamLobby.NoteSession(to);
         var bytes = new ReadOnlySpan<byte>((byte*)data.Pointer + 4 * IntPtr.Size, length);
-        __result = Room.IsServer ? Room.Server.Send(to, (byte)channel, bytes, reliable) : Room.Client != null && Room.Client.Send(to, (byte)channel, bytes, reliable);
+        __result = Relay.Send(to, channel, bytes, reliable) == 1;
         return false;
     }
 
     public static bool PingOf(ulong to, ref int __result)
     {
         if (!Room.Active) return !Room.IsServer;
-        __result = Room.IsServer ? Room.Server.Find(to)?.Link.Rtt ?? -1 : Room.Client == null ? -1 : to == Room.Owner ? Room.Client.Rtt : Room.Client.PingOf(to);
+        __result = Relay.PingOf(to, out _);
         return false;
     }
 
@@ -191,46 +194,26 @@ internal static unsafe class Hooks
         return false;
     }
 
-    // Das Spiel liest ankommende Nachrichten aus dem Speicher, den Steam dafuer bereitstellt (SteamNetworkingMessage_t).
-    // Unsere sehen genauso aus: vorne der Kopf, dahinter der Inhalt. Freigegeben werden sie in Release.
-    private const int HeadSize = 216;
-    private static readonly HashSet<IntPtr> lent = new();
-
     public static bool Receive(int nLocalChannel, Il2CppStructArray<IntPtr> ppOutMessages, int nMaxMessages, ref int __result)
     {
-        if (!Room.Active) { __result = 0; return !Room.IsServer; }
-        var n = 0;
-        for (var most = Math.Min(nMaxMessages, ppOutMessages.Length); n < most; n++)
-        {
-            if (!Take(nLocalChannel, out var mail)) break;
-            var p = (byte*)Marshal.AllocHGlobal(HeadSize + mail.Length);
-            new Span<byte>(p, HeadSize).Clear();
-            mail.Data.AsSpan(mail.At, mail.Length).CopyTo(new Span<byte>(p + HeadSize, mail.Length));
-            *(IntPtr*)p = (IntPtr)(p + HeadSize);   // m_pData
-            *(int*)(p + 8) = mail.Length;            // m_cbSize
-            *(int*)(p + 16) = 16;                    // m_identityPeer: Art SteamID,
-            *(int*)(p + 20) = 8;                     //   8 Byte lang,
-            *(ulong*)(p + 24) = mail.From;           //   Absender
-            *(int*)(p + 192) = nLocalChannel;        // m_nChannel
-            lent.Add((IntPtr)p);
-            ppOutMessages[n] = (IntPtr)p;
-        }
-        __result = n;
+        __result = 0;
+        if (!Room.Active) return !Room.IsServer;
+        __result = Relay.Take(nLocalChannel, (IntPtr*)((byte*)ppOutMessages.Pointer + 4 * IntPtr.Size), Math.Min(nMaxMessages, ppOutMessages.Length));
         return false;
     }
 
-    private static bool Take(int channel, out Mail mail)
+    public static bool Release(IntPtr pointer) => !Relay.Release(pointer) && !Room.IsServer;
+
+    // Auf dem Server lehnt Steamworks.NET diese Aufrufe ohne Steam schon selbst ab. Beim Spieler laufen sie durch bis zu Relay.
+
+    public static bool SendMessageToUser(ref SteamNetworkingIdentity identityRemote, IntPtr pubData, uint cubData, int nSendFlags, int nRemoteChannel, ref EResult __result)
     {
-        if (Room.IsServer) return Room.Server.TryTake(channel, out mail);
-        if (Room.Client is { } c) return c.TryTake(channel, out mail);
-        mail = default;
+        fixed (SteamNetworkingIdentity* who = &identityRemote)
+            __result = (EResult)Relay.Send(*(ulong*)((byte*)who + 8), nRemoteChannel, new ReadOnlySpan<byte>((void*)pubData, (int)Math.Min(cubData, Relay.MaxMessage + 1)), (nSendFlags & 8) != 0);
         return false;
     }
 
-    public static bool Release(IntPtr pointer)
-    {
-        if (!lent.Remove(pointer)) return !Room.IsServer;
-        Marshal.FreeHGlobal(pointer);
-        return false;
-    }
+    public static bool MyId(ref CSteamID __result) { __result = new CSteamID { m_SteamID = MoonSteam.SteamId }; return false; }
+
+    public static bool SessionYes(ref bool __result) { __result = true; return false; }
 }

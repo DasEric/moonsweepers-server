@@ -76,15 +76,26 @@ internal static class Wire
     }
 
     /// <summary>Spielnachricht: Kanal, Gegenueber (Empfaenger auf dem Weg zum Server, Absender auf dem Weg zum Spieler), Inhalt.</summary>
-    public static byte[] PackGame(byte channel, ulong peer, ReadOnlySpan<byte> data)
+    public static byte[] PackGame(int channel, ulong peer, ReadOnlySpan<byte> data)
     {
-        var b = new byte[4 + 1 + 1 + 8 + data.Length];
+        var b = new byte[5 + GameHead + data.Length];
         BinaryPrimitives.WriteInt32LittleEndian(b, b.Length - 4);
-        b[4] = (byte)Op.Game; b[5] = channel;
-        BinaryPrimitives.WriteUInt64LittleEndian(b.AsSpan(6), peer);
-        data.CopyTo(b.AsSpan(14));
+        b[4] = (byte)Op.Game;
+        PutGame(b.AsSpan(5), channel, peer, data);
         return b;
     }
+
+    /// <summary>Kanal und Gegenueber vor jeder Spielnachricht, ueber TCP wie ueber UDP.</summary>
+    public const int GameHead = 12;
+
+    public static void PutGame(Span<byte> b, int channel, ulong peer, ReadOnlySpan<byte> data)
+    {
+        BinaryPrimitives.WriteInt32LittleEndian(b, channel);
+        BinaryPrimitives.WriteUInt64LittleEndian(b[4..], peer);
+        data.CopyTo(b[GameHead..]);
+    }
+
+    public static (int channel, ulong peer) ReadGame(ReadOnlySpan<byte> b) => (BinaryPrimitives.ReadInt32LittleEndian(b), BinaryPrimitives.ReadUInt64LittleEndian(b[4..]));
 
     public static BinaryReader Reader(byte[] payload) => new(new MemoryStream(payload, false), Encoding.UTF8);
 
@@ -363,7 +374,7 @@ internal sealed class Link : IDisposable
 internal static class Gram
 {
     public const byte Mark = 0xD5, Ping = 1, Pong = 2, Data = 3, Seek = 9, Found = 10;
-    public const int Head = 10, DataHead = Head + 9;
+    public const int Head = 10, DataHead = Head + Wire.GameHead;
     /// <summary>Anfrage mindestens so gross wie die Antwort, sonst liesse sich der Server als Verstaerker missbrauchen.</summary>
     public const int SeekSize = 1100;
 
@@ -375,12 +386,10 @@ internal static class Gram
         return b;
     }
 
-    public static byte[] Game(ulong token, byte channel, ulong peer, ReadOnlySpan<byte> data)
+    public static byte[] Game(ulong token, int channel, ulong peer, ReadOnlySpan<byte> data)
     {
-        var b = Make(Data, token, 9 + data.Length);
-        b[Head] = channel;
-        BinaryPrimitives.WriteUInt64LittleEndian(b.AsSpan(Head + 1), peer);
-        data.CopyTo(b.AsSpan(DataHead));
+        var b = Make(Data, token, Wire.GameHead + data.Length);
+        Wire.PutGame(b.AsSpan(Head), channel, peer, data);
         return b;
     }
 

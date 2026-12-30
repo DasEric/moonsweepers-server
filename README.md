@@ -92,6 +92,8 @@ Your tools, money and vehicles stay yours if you join with the same Steam accoun
 
 The server calculates the world, so mods that add buildings or machines have to run there too. Put their files (whatever belongs into `BepInEx/plugins`) into the server's folder `mods` and restart it. They stay there when the server updates. Every player needs the same mods. Don't remove such a mod later: what was built with it would turn into something else.
 
+Mods that keep the players in sync through Steam (Steam Networking Messages and lobby data, for example Moon Sweepers Expansion) work without changes. The server has no Steam, so it passes on their messages over its own connection. No extra port is needed.
+
 ### Commands
 
 `help` lists all of them. The most important ones: `status`, `players`, `say`, `save`, `backup`, `kick`, `ban`, `stop`.
