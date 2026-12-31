@@ -158,7 +158,7 @@ internal static class Debug
             if (c.cleaning is not { } mask) continue;
             loaded++; pages += mask.PageCount; if (c.progressDirty) dirty++;
         }
-        return $"  dust      {loaded} fields loaded ({pages} pages, {pages * 2L * 66049 >> 20} MB), {near} near a player, {loading} loading, {dirty} unsaved, {w.ChunkUnloads} dropped so far; strokes waiting {w.strokeCount}, region checks waiting {w.regionChecks.Count} + {w.laterRegionChecks.Count}; {Lean.Collections} cleanups, last one freed {Lean.Freed >> 20} MB\n";
+        return $"  dust      {loaded} fields loaded ({pages} pages, {pages * 2L * 66049 >> 20} MB), {near} near a player, {loading} loading, {dirty} unsaved, {w.ChunkUnloads} dropped so far; strokes waiting {w.strokeCount} (oldest {Lean.Behind(w):0.0} s), region checks waiting {w.regionChecks.Count} + {w.laterRegionChecks.Count}; {Lean.Collections} cleanups, last one freed {Lean.Freed >> 20} MB\n";
     }
 
     private static string Observers(MoonWorld w)

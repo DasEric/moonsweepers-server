@@ -62,6 +62,8 @@ internal static class Lean
         // Basis und sieht nichts, dort kostete sonst jeder Strich einzeln. Bei Robotern bestimmt dieselbe Entfernung, wie fein sie kehren: das bleibt.
         Pre(typeof(MoonWorld), nameof(MoonWorld.DistanceFromLocalView), nameof(FarAway));
         Patch(h, typeof(MoonWorld), nameof(MoonWorld.CleanToolStroke), Type.EmptyTypes, new HarmonyMethod(typeof(Lean), nameof(Stroke)), new HarmonyMethod(typeof(Lean), nameof(Stroked)));
+        // Andere Mods stellen dieselbe Zeit ein (Moon Sweepers Expansion in jedem Bild zurueck auf 2 ms, weil am Server niemand faehrt). Deshalb als Letzter, direkt vor dem Rechnen.
+        Patch(h, typeof(MoonWorld), nameof(MoonWorld.ProcessToolStrokes), Type.EmptyTypes, new HarmonyMethod(typeof(Lean), nameof(Budget)) { priority = Priority.Last }, null);
         // Staub an Mitspieler verschickt das Spiel eine Millisekunde je Bild. Bei halb so vielen Bildern braucht es zwei, sonst kaeme er halb so schnell an.
         Patch(h, typeof(MoonCrewSession), nameof(MoonCrewSession.TickDust), Type.EmptyTypes, null, new HarmonyMethod(typeof(Lean), nameof(ServeMore)));
         // Jeder Mitspieler schickt reihum Pruefsummen seines Staubs. Fuer den Vergleich laedt das Spiel das ganze Feld, vergleicht aber erst bei der naechsten
@@ -97,14 +99,43 @@ internal static class Lean
     /// <summary>
     /// Zeit je Bild fuer Kehrstriche. Das Spiel gibt ihnen 2 ms, bei Rueckstand 4, gedacht fuer mindestens 60 Bilder. Reicht das nicht, waechst die Schlange
     /// (breite Fahrzeuge, dichte Stellen der Kugel), der Server hinkt hinterher und weist irgendwann Striche ab. Mehr Zeit kostet nur, solange Striche warten.
+    /// Bei grossem Rueckstand lieber kurz weniger Bilder: Bis zum naechsten Speichern liefe er sonst auf, und dort rechnet das Spiel alles auf einmal.
     /// </summary>
+    private static void Budget(MoonWorld __instance)
+    {
+        var n = __instance.strokeCount;
+        if (n <= 0 || __instance.settings is not { } s) return;
+        var late = Behind(__instance);
+        s.cleaningWorkBudgetMs = n > 1000 || late > 2f ? 28f : n > 300 || late > 0.7f ? 16f : 8f;
+    }
+
+    /// <summary>
+    /// So lange wartet der aelteste Kehrstrich eines Mitspielers schon, in Sekunden: So viel hinkt der Server hinterher. Roboter zaehlen nicht, die laesst das Spiel mit
+    /// Absicht warten.
+    /// </summary>
+    public static unsafe float Behind(MoonWorld w)
+    {
+        int n = w.strokeCount, head = w.strokeHead;
+        if (n <= 0 || w.queuedStrokes is not { } q) return 0f;
+        var p = (byte*)IL2CPP.Il2CppObjectBaseToPtrNotNull(q); // Feld: Laenge ab 0x18, Werte ab 0x20
+        var length = *(int*)(p + 0x18);
+        if (IL2CPP.il2cpp_array_element_size(IL2CPP.il2cpp_object_get_class((IntPtr)p)) != 0xA0 || head < 0 || head >= length || n > length) return 0f;
+        for (var i = 0; i < n; i++)
+        {
+            var stroke = p + 0x20 + (head + i) % length * 0xA0; // Eingang ab 0x98, Roboter 0x9C
+            if (stroke[0x9C] == 0) return Math.Max(0f, Time.unscaledTime - *(float*)(stroke + 0x98));
+        }
+        return 0f;
+    }
+
     public static void Pace(MoonWorld w)
     {
         var n = w.strokeCount;
-        if (w.settings != null) w.settings.cleaningWorkBudgetMs = n > 300 ? 16f : 8f;
         // Zusammengefasste Striche sind guenstiger, aber in der Schlange wachsen sie nicht mehr zusammen. Staut es sich, gehen sie deshalb einzeln hinein.
         if (n > 200) crowded = true; else if (n < 50) crowded = false;
         MoonWorld.JoinFarCrewStrokes = !crowded;
+        // Auch umgekehrt nicht vergleichen lassen: Der Server verschickt alle zwei Sekunden Pruefsummen der Seiten, an denen sich etwas tat. Sie gehen danach raus.
+        if (Behind(w) > TooLate && MoonCrewSession.Instance is { } session) session.nextDustSums = Math.Max(session.nextDustSums, Time.unscaledTime + 0.5f);
         // Das Spiel laedt im Hintergrund und verwirft das Ergebnis, wenn nicht gleich wieder jemand nach dem Feld fragt.
         for (int i = pending.Count - 1, loads = 2; i >= 0 && loads > 0; i--)
         {
@@ -150,6 +181,12 @@ internal static class Lean
     /// <summary>Pruefsummen eines Mitspielers fuer ein Feld, das erst noch geladen wird.</summary>
     private sealed class Pending { public ulong From; public int Field, Revision; public float Until; public readonly List<Sum> Sums = new(); }
 
+    /// <summary>
+    /// Haengt der Server mit den Kehrstrichen mehr als so viele Sekunden zurueck, gleicht er keinen Staub ab: Was die Mitspieler laengst gekehrt haben, kaeme sonst zu
+    /// ihnen zurueck. Ihr eigener Schutz (<see cref="Sweep"/>) deckt acht Sekunden ab. Die Pruefsummen kommen reihum wieder, es geht also nichts verloren.
+    /// </summary>
+    private const float TooLate = 3f;
+
     private const float Patience = 60f;
     private const int AtOnce = 512;
 
@@ -179,6 +216,7 @@ internal static class Lean
     private static unsafe void Compare(MoonWorld __instance, Il2CppObjectBase __0, Il2CppSystem.Collections.Generic.List<Il2CppSystem.ValueTuple<int, int>> __1, out int __state)
     {
         __state = __1.Count; open.Clear();
+        if (Behind(__instance) > TooLate) { *(int*)((byte*)IL2CPP.Il2CppObjectBaseToPtrNotNull(__0) + 0x18) = 0; return; }
         var sums = Sums(__0); var chunks = __instance.chunks; var now = Time.realtimeSinceStartup;
         int count = chunks.Count, field = -1, revision = 0, kept = 0; var absent = false; Agreement known = null; Pending wait = null;
         for (var i = 0; i < sums.Length; i++)
@@ -232,6 +270,7 @@ internal static class Lean
                 if (different.Contains((long)s.Field << 32 | (uint)s.Page)) into.Sums.Remove(s.Page); else into.Sums[s.Page] = s.Value;
             }
         }
+        if (Behind(__instance) > TooLate) return;
         var now = Time.realtimeSinceStartup; var left = AtOnce;
         for (var i = pending.Count - 1; i >= 0; i--)
         {
